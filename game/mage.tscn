@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/mage.gd" id="1_qk81e"]
+[ext_resource type="ArrayMesh" path="res://game/art/mage_robe.res" id="2_kxqa2"]
+[ext_resource type="ArrayMesh" path="res://game/art/mage_head.res" id="3_54atk"]
+[ext_resource type="ArrayMesh" path="res://game/art/mage_book.res" id="4_387a1"]
+[ext_resource type="ArrayMesh" path="res://game/art/mage_glove.res" id="5_3eps4"]
+
+[node name="Mage" type="Node3D" unique_id=716368499]
+script = ExtResource("1_qk81e")
+
+[node name="Body" type="Node3D" parent="." unique_id=357830834]
+transform = Transform3D(0.98722726, 0, -0.15931821, 0, 1, 0, 0.15931821, 0, 0.98722726, 0, 0, 0)
+
+[node name="Robe" type="MeshInstance3D" parent="Body" unique_id=2013959045]
+mesh = ExtResource("2_kxqa2")
+
+[node name="Head" type="Node3D" parent="Body" unique_id=368073731]
+
+[node name="Hood" type="MeshInstance3D" parent="Body/Head" unique_id=1592951712]
+mesh = ExtResource("3_54atk")
+
+[node name="Book" type="MeshInstance3D" parent="." unique_id=865242936]
+mesh = ExtResource("4_387a1")
+
+[node name="GloveLeft" type="MeshInstance3D" parent="." unique_id=1518647582]
+transform = Transform3D(-1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+mesh = ExtResource("5_3eps4")
+
+[node name="GloveRight" type="MeshInstance3D" parent="." unique_id=401654625]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+mesh = ExtResource("5_3eps4")

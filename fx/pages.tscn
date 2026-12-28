@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://fx/effect.gd" id="1_t3w5y"]
+[ext_resource type="Material" path="res://game/art/toon_material.tres" id="2_ohv2m"]
+
+[sub_resource type="Curve" id="Curve_siclx"]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.08, 1), 0.0, 0.0, 0, 0, Vector2(0.85, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="CurveTexture" id="CurveTexture_aygiw"]
+width = 64
+curve = SubResource("Curve_siclx")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_h32m2"]
+particle_flag_rotate_y = true
+emission_shape = 1
+emission_sphere_radius = 0.6
+angle_max = 360.0
+direction = Vector3(0, 1, 0)
+spread = 75.0
+initial_velocity_min = 1.5
+initial_velocity_max = 4.6
+angular_velocity_min = -200.0
+angular_velocity_max = 200.0
+gravity = Vector3(0, -0.55, 0)
+damping_min = 1.6
+damping_max = 2.6
+scale_min = 0.7
+scale_max = 1.2
+scale_curve = SubResource("CurveTexture_aygiw")
+color = Color(0.86, 0.76, 0.56, 0)
+turbulence_enabled = true
+turbulence_noise_strength = 1.4
+turbulence_noise_scale = 2.2
+turbulence_influence_min = 0.05
+turbulence_influence_max = 0.14
+
+[sub_resource type="BoxMesh" id="BoxMesh_2sj7d"]
+size = Vector3(0.17, 0.235, 0.004)
+
+[node name="Pages" type="Node3D" unique_id=927317915]
+script = ExtResource("1_t3w5y")
+seconds = 4.2
+
+[node name="Pages" type="GPUParticles3D" parent="." unique_id=1652673763]
+material_override = ExtResource("2_ohv2m")
+cast_shadow = 0
+emitting = false
+amount = 12
+lifetime = 4.0
+one_shot = true
+explosiveness = 1.0
+fixed_fps = 60
+visibility_aabb = AABB(-5, -5, -5, 10, 10, 10)
+process_material = SubResource("ParticleProcessMaterial_h32m2")
+draw_pass_1 = SubResource("BoxMesh_2sj7d")

@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://fx/scorch.gd" id="1_qnssc"]
+[ext_resource type="Shader" path="res://shaders/scorch.gdshader" id="2_3cg2h"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_y68jv"]
+render_priority = 0
+shader = ExtResource("2_3cg2h")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_i7xg7"]
+size = Vector2(2.4, 2.4)
+
+[node name="Scorch" type="Node3D" unique_id=1291449337]
+script = ExtResource("1_qnssc")
+seconds = 7.0
+
+[node name="Mark" type="MeshInstance3D" parent="." unique_id=772432831]
+material_override = SubResource("ShaderMaterial_y68jv")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_i7xg7")

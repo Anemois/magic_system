@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/floor.gdshader" id="1_7g28u"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_7g28u")
+shader_parameter/stone_a = null
+shader_parameter/stone_b = null
+shader_parameter/seam = null
+shader_parameter/inlay = null
+shader_parameter/sky_tint = null
+shader_parameter/fill = null
+shader_parameter/gloss = null

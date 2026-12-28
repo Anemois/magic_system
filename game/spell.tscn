@@ -1,0 +1,174 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://game/spell_view.gd" id="1_7m4ko"]
+[ext_resource type="Shader" path="res://shaders/fire_core.gdshader" id="2_st8im"]
+[ext_resource type="Shader" path="res://shaders/shell.gdshader" id="3_4yegl"]
+[ext_resource type="Shader" path="res://shaders/puff.gdshader" id="4_20amv"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rvht6"]
+render_priority = 0
+shader = ExtResource("2_st8im")
+shader_parameter/hot = null
+shader_parameter/mid = null
+shader_parameter/edge = null
+
+[sub_resource type="SphereMesh" id="SphereMesh_4eyif"]
+radius = 1.0
+height = 2.0
+radial_segments = 32
+rings = 20
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_g00el"]
+render_priority = 0
+shader = ExtResource("2_st8im")
+shader_parameter/hot = Color(0.88, 0.97, 1, 1)
+shader_parameter/mid = Color(0.3, 0.68, 1, 1)
+shader_parameter/edge = Color(0.16, 0.26, 0.92, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bcknb"]
+render_priority = 0
+shader = ExtResource("3_4yegl")
+shader_parameter/calm = null
+shader_parameter/angry = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sctlw"]
+render_priority = 0
+shader = ExtResource("4_20amv")
+shader_parameter/inner = null
+shader_parameter/outer = null
+shader_parameter/inner_boost = null
+shader_parameter/outer_boost = null
+shader_parameter/pointed = null
+shader_parameter/opacity = null
+shader_parameter/rise = null
+
+[sub_resource type="Curve" id="Curve_2prjs"]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 0.9), 0.0, 0.0, 0, 0, Vector2(0.15, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.18), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_ysxco"]
+width = 64
+curve = SubResource("Curve_2prjs")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_v3lbw"]
+emission_shape = 1
+emission_sphere_radius = 0.3
+angle_min = -50.0
+angle_max = 50.0
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.6
+gravity = Vector3(0, 1.4, 0)
+scale_min = 0.5
+scale_curve = SubResource("CurveTexture_ysxco")
+
+[sub_resource type="QuadMesh" id="QuadMesh_dt14j"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b3ptr"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(5, 3.1, 1.1, 1)
+
+[sub_resource type="Curve" id="Curve_0x8rk"]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_0l5rw"]
+width = 64
+curve = SubResource("Curve_0x8rk")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_3oeae"]
+emission_shape = 1
+emission_sphere_radius = 0.2
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.4
+initial_velocity_max = 1.7
+gravity = Vector3(0, 0.9, 0)
+scale_min = 0.5
+scale_max = 1.2
+scale_curve = SubResource("CurveTexture_0l5rw")
+turbulence_enabled = true
+turbulence_noise_strength = 2.0
+turbulence_noise_scale = 3.0
+turbulence_influence_min = 0.08
+turbulence_influence_max = 0.2
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_g5hal"]
+_surfaces = [{
+"aabb": AABB(-0.014, -0.065, 0, 0.028, 0.099999994, 1e-05),
+"format": 34359742471,
+"index_count": 6,
+"index_data": PackedByteArray("AAABAAIAAAACAAMA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray("AAAAAClcDz0AAAAAQmBlPAAAAAAAAAAAAAAAALgehb0AAAAAQmBlvAAAAAAAAAAA/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AIA=")
+}]
+
+[node name="Spell" type="Node3D" unique_id=878112021]
+script = ExtResource("1_7m4ko")
+
+[node name="Core" type="MeshInstance3D" parent="." unique_id=874284650]
+material_override = SubResource("ShaderMaterial_rvht6")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Mana" type="MeshInstance3D" parent="." unique_id=68250308]
+material_override = SubResource("ShaderMaterial_g00el")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Shell1" type="MeshInstance3D" parent="." unique_id=1919552763]
+material_override = SubResource("ShaderMaterial_bcknb")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Shell2" type="MeshInstance3D" parent="." unique_id=44870]
+material_override = SubResource("ShaderMaterial_bcknb")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Shell3" type="MeshInstance3D" parent="." unique_id=1553467661]
+material_override = SubResource("ShaderMaterial_bcknb")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Shell4" type="MeshInstance3D" parent="." unique_id=844013250]
+material_override = SubResource("ShaderMaterial_bcknb")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Shell5" type="MeshInstance3D" parent="." unique_id=150123742]
+material_override = SubResource("ShaderMaterial_bcknb")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4eyif")
+
+[node name="Flames" type="GPUParticles3D" parent="." unique_id=984868565]
+material_override = SubResource("ShaderMaterial_sctlw")
+cast_shadow = 0
+emitting = false
+amount = 40
+lifetime = 0.42
+fixed_fps = 60
+interpolate = false
+visibility_aabb = AABB(-12, -12, -12, 24, 24, 24)
+process_material = SubResource("ParticleProcessMaterial_v3lbw")
+draw_pass_1 = SubResource("QuadMesh_dt14j")
+
+[node name="Embers" type="GPUParticles3D" parent="." unique_id=455073898]
+material_override = SubResource("StandardMaterial3D_b3ptr")
+cast_shadow = 0
+emitting = false
+amount = 46
+fixed_fps = 60
+interpolate = false
+visibility_aabb = AABB(-12, -12, -12, 24, 24, 24)
+transform_align = 3
+process_material = SubResource("ParticleProcessMaterial_3oeae")
+draw_pass_1 = SubResource("ArrayMesh_g5hal")

@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/hall.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://game/mage.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://game/dummy.tscn" id="4"]
+[ext_resource type="Script" path="res://game/light_director.gd" id="5"]
+[ext_resource type="Script" path="res://fx/effect_pool.gd" id="6"]
+[ext_resource type="Script" path="res://game/sounds.gd" id="7"]
+[ext_resource type="Script" path="res://game/camera_rig.gd" id="8"]
+[ext_resource type="Shader" path="res://shaders/ink_lines.gdshader" id="9"]
+[ext_resource type="Script" path="res://ui/hud.gd" id="10"]
+[ext_resource type="Shader" path="res://shaders/impact_frame.gdshader" id="11"]
+
+[sub_resource type="ShaderMaterial" id="ink"]
+render_priority = -100
+shader = ExtResource("9")
+
+[sub_resource type="QuadMesh" id="screen"]
+size = Vector2(2, 2)
+
+[sub_resource type="ShaderMaterial" id="impact"]
+shader = ExtResource("11")
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Hall" parent="." instance=ExtResource("2")]
+
+[node name="Mage" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, 0, 0.5)
+
+[node name="DummyLeft" parent="." instance=ExtResource("4")]
+
+[node name="DummyMiddle" parent="." instance=ExtResource("4")]
+
+[node name="DummyRight" parent="." instance=ExtResource("4")]
+
+[node name="Spells" type="Node3D" parent="."]
+
+[node name="Lights" type="Node3D" parent="."]
+script = ExtResource("5")
+
+[node name="Effects" type="Node3D" parent="."]
+script = ExtResource("6")
+
+[node name="Sounds" type="Node" parent="."]
+script = ExtResource("7")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("8")
+
+[node name="Camera" type="Camera3D" parent="CameraRig"]
+current = true
+near = 0.1
+far = 60.0
+
+[node name="InkLines" type="MeshInstance3D" parent="CameraRig/Camera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
+material_override = SubResource("ink")
+cast_shadow = 0
+extra_cull_margin = 16384.0
+mesh = SubResource("screen")
+
+[node name="Listener" type="AudioListener3D" parent="CameraRig/Camera"]
+current = true
+
+[node name="Screen" type="CanvasLayer" parent="."]
+
+[node name="Impact" type="ColorRect" parent="Screen"]
+visible = false
+material = SubResource("impact")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Hud" type="Control" parent="Screen"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("10")

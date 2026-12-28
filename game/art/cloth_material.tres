@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/cloth.gdshader" id="1_jyco7"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_jyco7")
+shader_parameter/sky_tint = null
+shader_parameter/fill = null
+shader_parameter/speed = null
+shader_parameter/amount = null
+shader_parameter/rim = null
