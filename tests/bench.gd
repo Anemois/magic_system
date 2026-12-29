@@ -21,7 +21,7 @@ static func cast(spell: String, gaps: Variant, seconds := 12.0, classic := false
 	if sim == null:
 		sim = room(classic)
 	var out := {hits = {}, power = 0.0, broke = false, crack = false, burned = false, time = 0.0, most = 0,
-			lifted = 0.0, moved = 0.0, frozen = 0.0, events = {}, first_hit = -1.0, last_hit = -1.0, sim = sim}
+			lifted = 0.0, moved = 0.0, frozen = 0.0, events = {}, names = {}, first_hit = -1.0, last_hit = -1.0, sim = sim}
 	var next := 0
 	var at := 0.0
 	var released := false
@@ -53,6 +53,7 @@ static func cast(spell: String, gaps: Variant, seconds := 12.0, classic := false
 					if out.first_hit < 0.0:
 						out.first_hit = sim.time() - out.time
 					out.last_hit = sim.time() - out.time
+				"react": out.names[e.name] = out.names.get(e.name, 0) + 1
 				"overheat": out.broke = true
 				"crack": out.crack = out.crack or e.in_hand
 				"blast": out.burned = out.burned or not e.burned.is_empty()

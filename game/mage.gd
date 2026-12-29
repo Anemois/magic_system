@@ -13,6 +13,7 @@ const HAND_CENTER := Vector3(0.55, 1.25, -0.5)
 var heat := 0.0
 var frost := 0.0                            # 1 right after a chill, then falls
 var holding := false
+var shift := Vector3.ZERO                   # moves the hands into view in first person
 var walk := Vector3.ZERO                    # velocity as the mage sees it, -Z ahead
 
 var _hands: Array[Spring] = []
@@ -51,8 +52,14 @@ func _ready() -> void:
 func _rest(i: int) -> Vector3:
 	var side := -1.0 if i == 0 else 1.0
 	if holding:
-		return HAND_CENTER + Vector3(side * 0.40, -0.09, 0.16 + (0.05 if i == 0 else -0.05))
-	return Vector3(0.12 + side * 0.44, 1.02, -0.18)
+		return HAND_CENTER + shift + Vector3(side * 0.40, -0.09, 0.16 + (0.05 if i == 0 else -0.05))
+	return Vector3(0.12 + side * 0.44, 1.02, -0.18) + shift
+
+
+## In first person only the hands are left.
+func look_through(on: bool) -> void:
+	body.visible = not on
+	book.visible = not on
 
 
 func react(word: Words.Id) -> void:

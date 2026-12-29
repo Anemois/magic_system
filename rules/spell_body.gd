@@ -4,7 +4,7 @@ extends RefCounted
 ## Plain data. Words change these properties, and SpellSim's laws read them, so
 ## any mix of words means something.
 
-enum State { RAW, FIRE, ICE, BOLT, STEAM }
+enum State { RAW, FIRE, ICE, BOLT, STEAM, WATER, PLASMA, STORM }
 
 static var _next_id := 1
 
@@ -25,6 +25,7 @@ var is_shell := false
 var strength := 0.0
 var pressure := 0.0
 var kids: Array[SpellBody] = []
+var settled := false                       # nothing inside is left to react
 
 # Set by words
 var size := 1.0
@@ -48,6 +49,9 @@ var angle := 0.0                           # place on its circle, or turn of its
 var age := 0.0
 var clock := 0.0                           # beats for jets and fields
 var pierced := {}                          # targets already passed through
+var splinter := false                      # a flying piece of broken ice
+var stuck_to := -1                         # target it sticks to
+var stuck_at := Vector3.ZERO
 
 
 func _init() -> void:
@@ -95,7 +99,7 @@ func main_state() -> State:
 		return state
 	var best := State.RAW
 	var most := 0.0
-	for s: State in [State.FIRE, State.ICE, State.BOLT, State.STEAM]:
+	for s in range(1, 8):
 		var m := mana_in(s)
 		if m > most:
 			most = m
@@ -108,9 +112,14 @@ func is_whirl() -> bool:
 	return not is_shell and spin != 0.0
 
 
+## A loose storm: it drifts, passes through things and strikes as it goes.
+func is_cloud() -> bool:
+	return state == State.STORM and not is_shell and spin == 0.0 and not planted and not orbits
+
+
 ## Loose things that keep going instead of bursting when their shell opens.
 func holds_together() -> bool:
-	return is_shell or spin != 0.0 or roots or orbits or seek > 0.0
+	return is_shell or spin != 0.0 or roots or orbits or seek > 0.0 or splinter or state == State.STORM
 
 
 ## Whirls and patches on the ground affect everything within this distance.
@@ -149,6 +158,8 @@ func copy_from(o: SpellBody) -> void:
 	orbits = o.orbits
 	bounce_time = o.bounce_time
 	wait = o.wait
+	splinter = o.splinter
+	settled = o.settled
 
 
 ## Takes over another body's properties. Used when two things melt together.

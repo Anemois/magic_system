@@ -136,62 +136,62 @@ adjustment_enabled = true
 adjustment_contrast = 1.04
 adjustment_saturation = 1.08
 
-[node name="Hall" type="Node3D" unique_id=951171815]
+[node name="Hall" type="Node3D" unique_id=982669477]
 script = ExtResource("1_sckpd")
 
-[node name="Walls" type="MeshInstance3D" parent="." unique_id=536458307]
+[node name="Walls" type="MeshInstance3D" parent="." unique_id=608498239]
 mesh = ExtResource("2_ixyut")
 
-[node name="Slice1" type="MeshInstance3D" parent="." unique_id=2113886616]
+[node name="Slice1" type="MeshInstance3D" parent="." unique_id=1997686932]
 mesh = ExtResource("3_30313")
 
-[node name="Slice2" type="MeshInstance3D" parent="." unique_id=285864295]
+[node name="Slice2" type="MeshInstance3D" parent="." unique_id=1610062079]
 mesh = ExtResource("4_hn0wa")
 
-[node name="Slice3" type="MeshInstance3D" parent="." unique_id=2051980823]
+[node name="Slice3" type="MeshInstance3D" parent="." unique_id=939274341]
 mesh = ExtResource("5_wf0wm")
 
-[node name="Slice4" type="MeshInstance3D" parent="." unique_id=855560209]
+[node name="Slice4" type="MeshInstance3D" parent="." unique_id=2044081962]
 mesh = ExtResource("6_0nq6c")
 
-[node name="Floor" type="MeshInstance3D" parent="." unique_id=1420205515]
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=395031005]
 material_override = ExtResource("7_h24y0")
 cast_shadow = 0
 mesh = SubResource("PlaneMesh_dwwjw")
 
-[node name="Banners" type="MeshInstance3D" parent="." unique_id=1058007290]
+[node name="Banners" type="MeshInstance3D" parent="." unique_id=1507847782]
 mesh = ExtResource("8_6ffxb")
 
-[node name="Orrery" type="Node3D" parent="." unique_id=1363546957]
+[node name="Orrery" type="Node3D" parent="." unique_id=1173050108]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
 
-[node name="Rod" type="MeshInstance3D" parent="Orrery" unique_id=1441901933]
+[node name="Rod" type="MeshInstance3D" parent="Orrery" unique_id=518949766]
 cast_shadow = 0
 mesh = ExtResource("9_w61jv")
 
-[node name="Ring1" type="MeshInstance3D" parent="Orrery" unique_id=1545042581]
+[node name="Ring1" type="MeshInstance3D" parent="Orrery" unique_id=2112380720]
 cast_shadow = 0
 mesh = ExtResource("10_cmj7k")
 
-[node name="Ring2" type="MeshInstance3D" parent="Orrery" unique_id=474883272]
+[node name="Ring2" type="MeshInstance3D" parent="Orrery" unique_id=327971889]
 cast_shadow = 0
 mesh = ExtResource("11_bo4up")
 
-[node name="Ring3" type="MeshInstance3D" parent="Orrery" unique_id=1573898113]
+[node name="Ring3" type="MeshInstance3D" parent="Orrery" unique_id=604448264]
 cast_shadow = 0
 mesh = ExtResource("12_f4j2t")
 
-[node name="Books" type="Node3D" parent="." unique_id=646117715]
+[node name="Books" type="Node3D" parent="." unique_id=1683440376]
 script = ExtResource("13_2806k")
 book_material = ExtResource("14_12p4x")
 
-[node name="Window" type="MeshInstance3D" parent="." unique_id=1683184881]
+[node name="Window" type="MeshInstance3D" parent="." unique_id=909392521]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, -24.35)
 material_override = SubResource("ShaderMaterial_6vshe")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_wj5bh")
 
-[node name="Moon" type="DirectionalLight3D" parent="." unique_id=410027932]
+[node name="Moon" type="DirectionalLight3D" parent="." unique_id=489091195]
 transform = Transform3D(-1, 4.502606e-08, -7.493595e-08, 0, 0.8571673, 0.5150381, 8.742278e-08, 0.5150381, -0.8571673, 0, 0, 0)
 light_color = Color(0.52, 0.74, 1, 1)
 light_energy = 1.25
@@ -201,115 +201,115 @@ shadow_normal_bias = 1.2
 directional_shadow_mode = 0
 directional_shadow_max_distance = 46.0
 
-[node name="Shaft1" type="MeshInstance3D" parent="." unique_id=1149637947]
+[node name="Shaft1" type="MeshInstance3D" parent="." unique_id=631678857]
 transform = Transform3D(0.9950042, 0.08557394, -0.051418014, 0, 0.5150381, 0.8571673, 0.09983342, -0.85288507, 0.51246506, -3, 4.9646573, -15.685494)
 material_override = SubResource("ShaderMaterial_id8ct")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft2" type="MeshInstance3D" parent="." unique_id=1234736696]
+[node name="Shaft2" type="MeshInstance3D" parent="." unique_id=292903401]
 transform = Transform3D(0.99875027, 0.04284051, -0.025741175, 0, 0.5150381, 0.8571673, 0.04997917, -0.8560961, 0.5143944, -1.5, 4.9646573, -15.685494)
 material_override = SubResource("ShaderMaterial_s204a")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft3" type="MeshInstance3D" parent="." unique_id=1685562896]
+[node name="Shaft3" type="MeshInstance3D" parent="." unique_id=883798156]
 transform = Transform3D(1, 0, 0, 0, 0.5150381, 0.8571673, 0, -0.8571673, 0.5150381, 0, 4.9646573, -15.685494)
 material_override = SubResource("ShaderMaterial_b6di0")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft4" type="MeshInstance3D" parent="." unique_id=946138167]
+[node name="Shaft4" type="MeshInstance3D" parent="." unique_id=1772785383]
 transform = Transform3D(0.99875027, -0.04284051, 0.025741175, 0, 0.5150381, 0.8571673, -0.04997917, -0.8560961, 0.5143944, 1.5, 4.9646573, -15.685494)
 material_override = SubResource("ShaderMaterial_47oys")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft5" type="MeshInstance3D" parent="." unique_id=1286035980]
+[node name="Shaft5" type="MeshInstance3D" parent="." unique_id=1131511601]
 transform = Transform3D(0.9950042, -0.08557394, 0.051418014, 0, 0.5150381, 0.8571673, -0.09983342, -0.85288507, 0.51246506, 3, 4.9646573, -15.685494)
 material_override = SubResource("ShaderMaterial_ftsq0")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Lantern" type="OmniLight3D" parent="." unique_id=345761101]
+[node name="Lantern" type="OmniLight3D" parent="." unique_id=989004523]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 6.6, 15)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.7
 omni_range = 10.0
 
-[node name="Lantern2" type="OmniLight3D" parent="." unique_id=1659631660]
+[node name="Lantern2" type="OmniLight3D" parent="." unique_id=2066501429]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 6.6, 9)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.7
 omni_range = 10.0
 
-[node name="Lantern3" type="OmniLight3D" parent="." unique_id=146956383]
+[node name="Lantern3" type="OmniLight3D" parent="." unique_id=1203766565]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 6.6, 3)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.7
 omni_range = 10.0
 
-[node name="Lantern4" type="OmniLight3D" parent="." unique_id=541018360]
+[node name="Lantern4" type="OmniLight3D" parent="." unique_id=556091689]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 6.6, -3)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.7
 omni_range = 10.0
 
-[node name="Lantern5" type="OmniLight3D" parent="." unique_id=818072970]
+[node name="Lantern5" type="OmniLight3D" parent="." unique_id=451901193]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 6.6, -9)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.7
 omni_range = 10.0
 
-[node name="Lantern6" type="OmniLight3D" parent="." unique_id=513976691]
+[node name="Lantern6" type="OmniLight3D" parent="." unique_id=1556130704]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 6.6, -15)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.7
 omni_range = 10.0
 
-[node name="Lantern7" type="OmniLight3D" parent="." unique_id=614878612]
+[node name="Lantern7" type="OmniLight3D" parent="." unique_id=257989180]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 3.9, 6)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.3
 omni_range = 6.5
 
-[node name="Lantern8" type="OmniLight3D" parent="." unique_id=2017639504]
+[node name="Lantern8" type="OmniLight3D" parent="." unique_id=1581938876]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 3.9, 0)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.3
 omni_range = 6.5
 
-[node name="Lantern9" type="OmniLight3D" parent="." unique_id=106946593]
+[node name="Lantern9" type="OmniLight3D" parent="." unique_id=485768358]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 3.9, -12)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.3
 omni_range = 6.5
 
-[node name="Lantern10" type="OmniLight3D" parent="." unique_id=1447790805]
+[node name="Lantern10" type="OmniLight3D" parent="." unique_id=133513766]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 3.9, -18)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.3
 omni_range = 6.5
 
-[node name="Lantern11" type="OmniLight3D" parent="." unique_id=54641000]
+[node name="Lantern11" type="OmniLight3D" parent="." unique_id=2075566200]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 3.9, 18)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.3
 omni_range = 6.5
 
-[node name="Lantern12" type="OmniLight3D" parent="." unique_id=1915844157]
+[node name="Lantern12" type="OmniLight3D" parent="." unique_id=64463345]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 3.9, 18)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.3
 omni_range = 6.5
 
-[node name="OrreryGlow" type="OmniLight3D" parent="." unique_id=1233645122]
+[node name="OrreryGlow" type="OmniLight3D" parent="." unique_id=1398324544]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.5
 omni_range = 11.0
 
-[node name="TargetLamp" type="SpotLight3D" parent="." unique_id=1220732847]
+[node name="TargetLamp" type="SpotLight3D" parent="." unique_id=1360624115]
 transform = Transform3D(1, 0, 0, 0, 0.4694716, 0.88294756, 0, -0.88294756, 0.4694716, 0, 9, 6)
 light_color = Color(1, 0.72, 0.45, 1)
 light_energy = 2.6
@@ -317,7 +317,7 @@ spot_range = 13.0
 spot_attenuation = 0.6
 spot_angle = 36.0
 
-[node name="Dust" type="GPUParticles3D" parent="." unique_id=1200119428]
+[node name="Dust" type="GPUParticles3D" parent="." unique_id=2026172165]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 0)
 material_override = SubResource("StandardMaterial3D_f7kol")
 cast_shadow = 0
@@ -330,5 +330,5 @@ transform_align_channel_filter = 1
 process_material = SubResource("ParticleProcessMaterial_qrkmk")
 draw_pass_1 = SubResource("ArrayMesh_yjoec")
 
-[node name="World" type="WorldEnvironment" parent="." unique_id=243983966]
+[node name="World" type="WorldEnvironment" parent="." unique_id=1430791322]
 environment = SubResource("Environment_gf1b3")

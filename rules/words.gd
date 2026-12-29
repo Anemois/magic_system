@@ -58,13 +58,13 @@ const HINTS: Array[String] = [
 ]
 
 const LAWS: Array[String] = [
-	"Adds 4 mana to your hands. Loose mana leaks slowly and takes on whatever touches it: fire, ice or lightning.",
-	"Loose mana catches fire. Fire burns fast when loose and builds pressure when sealed. Ice melts back into mana.",
-	"Loose mana turns to ice. Ice keeps almost forever and freezes what it hits. Ice and fire together make steam, which takes up a lot of room.",
-	"Loose mana turns to lightning. It leaps to the nearest target, then the next, losing half each time.",
+	"Adds 4 mana to your hands. Loose mana leaks slowly and takes on whatever touches it.",
+	"Loose mana catches fire. Fire burns fast when loose and builds pressure when sealed. Ice melts to water, water boils to steam, and lightning turns to plasma.",
+	"Loose mana turns to ice. Ice keeps almost forever and freezes what it hits. Water freezes too, steam drops as water, and fire and lightning calm down to mana.",
+	"Loose mana turns to lightning, which leaps from target to target. Fire turns to plasma, water and steam to a storm, and ice flies apart in splinters.",
 	"Cools your hand over 0.2 seconds. Add heat before it sinks in and you get a shock. It also lets some pressure out of a shell, so a steady rhythm of chills can hold a spell for as long as you like. With cool hands it puts loose fire out.",
 	"Your hands bear more heat until you let go, and the outer shell gets thicker. The extra heat shrinks with each Brace in the same spell.",
-	"Loose things of one kind become a single body, and so do shells. One big flame burns no faster than one small flame.",
+	"Loose things of one kind become a single body, and so do shells. Different kinds in two shells end up together and react. One big flame burns no faster than a small one.",
 	"Time runs slower for it: burning, pressure, movement and timers. Good for long spells.",
 	"Time runs faster for it. Undo a Slow just before you let go.",
 	"Seals everything in your hands. A shell opens when it hits something or when the pressure inside wins.",
@@ -76,20 +76,21 @@ const LAWS: Array[String] = [
 	"Tosses it up. From then on it has weight, so it comes down, and hits harder the faster it falls.",
 	"A loose whirl holds itself together, carries off what is near and keeps burning. A spinning shell curves and scatters in a spiral.",
 	"It turns towards the nearest target.",
-	"It falls and sticks where it lands. Loose fire becomes burning ground. A shell becomes a trap, and the ground steadies it as your hands do.",
-	"It circles you instead of leaving, as steady as in your hands. Press Space with empty hands to send it off.",
+	"It falls and sticks where it lands. Loose fire becomes burning ground. A shell becomes a trap that the ground steadies, or sticks to whoever it hits.",
+	"It circles you instead of leaving, as steady as in your hands. Aim and shoot with empty hands to send it off.",
 	"Targets and loose magic are drawn towards it.",
 	"Every piece becomes two halves, side by side. Too small to halve means it stays whole.",
 	"Every piece becomes two halves, one leaving a moment later.",
 	"Wider and thinner: more reach, less bite.",
 ]
 
-## Right-hand layout: the tiles on screen sit where the keys do.
+## Left-hand layout: the tiles on screen sit where the keys do. The last column
+## is a stretch, so those four words are for the lab. A duel uses the other 20.
 const DEFAULT_KEYS := {
-	KEY_6: Id.PIERCE, KEY_7: Id.SENSE, KEY_8: Id.DELAY, KEY_9: Id.DRINK, KEY_0: Id.ORBIT, KEY_MINUS: Id.ROOT,
-	KEY_Y: Id.ECHO, KEY_U: Id.SPLIT, KEY_I: Id.SPIN, KEY_O: Id.WIDEN, KEY_P: Id.PULL, KEY_BRACKETLEFT: Id.SEEK,
-	KEY_H: Id.CHILL, KEY_J: Id.GATHER, KEY_K: Id.KINDLE, KEY_L: Id.SHELL, KEY_SEMICOLON: Id.PUSH, KEY_APOSTROPHE: Id.LIFT,
-	KEY_B: Id.BRACE, KEY_N: Id.FREEZE, KEY_M: Id.CHARGE, KEY_COMMA: Id.FUSE, KEY_PERIOD: Id.SLOW, KEY_SLASH: Id.HASTE,
+	KEY_1: Id.HASTE, KEY_2: Id.PULL, KEY_3: Id.WIDEN, KEY_4: Id.ECHO, KEY_5: Id.DELAY, KEY_6: Id.PIERCE,
+	KEY_Q: Id.LIFT, KEY_W: Id.BRACE, KEY_E: Id.CHILL, KEY_R: Id.SPIN, KEY_T: Id.SEEK, KEY_Y: Id.ORBIT,
+	KEY_A: Id.PUSH, KEY_S: Id.SHELL, KEY_D: Id.KINDLE, KEY_F: Id.GATHER, KEY_G: Id.SPLIT, KEY_H: Id.DRINK,
+	KEY_Z: Id.SLOW, KEY_X: Id.FREEZE, KEY_C: Id.CHARGE, KEY_V: Id.FUSE, KEY_B: Id.ROOT, KEY_N: Id.SENSE,
 }
 
 

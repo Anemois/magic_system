@@ -1,5 +1,12 @@
 extends Node3D
-## The only moving part of the room: brass rings above the middle.
+## The moving parts of the room: brass rings above the middle, and what rises out
+## of the way when the camera goes up. The toon shader moves the rest.
+
+var open := 0.0:                             # 1 when the camera is up high
+	set(value):
+		open = value
+		$Orrery.position.y = 11.2 + HallPlan.LIFT * open
+		$Banners.position.y = HallPlan.LIFT * open
 
 @onready var rings: Array[Node3D] = [$Orrery/Ring1, $Orrery/Ring2, $Orrery/Ring3]
 

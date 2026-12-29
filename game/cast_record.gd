@@ -3,15 +3,23 @@ extends RefCounted
 ## What happened to one cast, from the first word to the last spark. Also gives
 ## spells their names.
 
-## One and many, by state: mana, fire, ice, lightning, steam
-const BALLS := [["Mana ball", "mana balls"], ["Fireball", "fireballs"], ["Ice ball", "ice balls"], ["Ball lightning", "lightning balls"], ["Steam bomb", "steam bombs"]]
-const WHIRLS := [["Whirlwind", "whirlwinds"], ["Fire tornado", "fire tornadoes"], ["Blizzard", "blizzards"], ["Thunderstorm", "thunderstorms"], ["Steam devil", "steam devils"]]
-const LOOSE := [["Mana", "mana drops"], ["Flame", "flames"], ["Frost", "frost shards"], ["Spark", "sparks"], ["Steam", "steam puffs"]]
-const GROUND := [["Mana pool", "mana pools"], ["Burning ground", "burning grounds"], ["Frozen ground", "frozen grounds"], ["Tesla coil", "tesla coils"], ["Steam vent", "steam vents"]]
-const TRAPS := [["Mana trap", "mana traps"], ["Fire trap", "fire traps"], ["Ice trap", "ice traps"], ["Shock trap", "shock traps"], ["Steam trap", "steam traps"]]
-const HALOS := [["Mana halo", "mana halos"], ["Fire halo", "fire halos"], ["Ice halo", "ice halos"], ["Spark halo", "spark halos"], ["Steam halo", "steam halos"]]
-const FALLING := [["Falling mana", "falling mana"], ["Meteor", "meteors"], ["Hailstone", "hailstones"], ["Falling spark", "falling sparks"], ["Falling steam", "falling steam"]]
-const ROCKETS := [["Mana jet", "mana jets"], ["Fire rocket", "fire rockets"], ["Frost sprayer", "frost sprayers"], ["Spark thrower", "spark throwers"], ["Steam rocket", "steam rockets"]]
+## One and many, by state: mana, fire, ice, lightning, steam, water, plasma, storm
+const BALLS := [["Mana ball", "mana balls"], ["Fireball", "fireballs"], ["Ice ball", "ice balls"], ["Ball lightning", "lightning balls"], ["Steam bomb", "steam bombs"],
+	["Water ball", "water balls"], ["Plasma ball", "plasma balls"], ["Storm in a bottle", "bottled storms"]]
+const WHIRLS := [["Whirlwind", "whirlwinds"], ["Fire tornado", "fire tornadoes"], ["Blizzard", "blizzards"], ["Thunderstorm", "thunderstorms"], ["Steam devil", "steam devils"],
+	["Waterspout", "waterspouts"], ["Plasma vortex", "plasma vortices"], ["Hurricane", "hurricanes"]]
+const LOOSE := [["Mana", "mana drops"], ["Flame", "flames"], ["Frost", "frost shards"], ["Spark", "sparks"], ["Steam", "steam puffs"],
+	["Water", "water drops"], ["Plasma", "plasma sparks"], ["Storm cloud", "storm clouds"]]
+const GROUND := [["Mana pool", "mana pools"], ["Burning ground", "burning grounds"], ["Frozen ground", "frozen grounds"], ["Tesla coil", "tesla coils"], ["Steam vent", "steam vents"],
+	["Puddle", "puddles"], ["Plasma pool", "plasma pools"], ["Live water", "live pools"]]
+const TRAPS := [["Mana trap", "mana traps"], ["Fire trap", "fire traps"], ["Ice trap", "ice traps"], ["Shock trap", "shock traps"], ["Steam trap", "steam traps"],
+	["Water trap", "water traps"], ["Plasma trap", "plasma traps"], ["Storm trap", "storm traps"]]
+const HALOS := [["Mana halo", "mana halos"], ["Fire halo", "fire halos"], ["Ice halo", "ice halos"], ["Spark halo", "spark halos"], ["Steam halo", "steam halos"],
+	["Water halo", "water halos"], ["Plasma halo", "plasma halos"], ["Storm halo", "storm halos"]]
+const FALLING := [["Falling mana", "falling mana"], ["Meteor", "meteors"], ["Hailstone", "hailstones"], ["Falling spark", "falling sparks"], ["Falling steam", "falling steam"],
+	["Falling water", "raindrops"], ["Falling star", "falling stars"], ["Falling storm", "falling storms"]]
+const ROCKETS := [["Mana jet", "mana jets"], ["Fire rocket", "fire rockets"], ["Frost sprayer", "frost sprayers"], ["Spark thrower", "spark throwers"], ["Steam rocket", "steam rockets"],
+	["Water cannon", "water cannons"], ["Plasma rocket", "plasma rockets"], ["Storm rocket", "storm rockets"]]
 
 var id := 0
 var started := 0.0
@@ -35,6 +43,8 @@ func seconds() -> float:
 func headline() -> String:
 	if overheated:
 		return "Cracked" if shocked else "Too hot"
+	if notes.has("held_too_long") and hits.is_empty():
+		return "Held too long"
 	return title
 
 
@@ -51,6 +61,8 @@ func detail() -> String:
 		return "%s came %.2f s after %s. Wait longer, or chill first." % [Words.NAMES[last.word], gap, before]
 	if hits.size() > 0:
 		return "Hit %d, power %.1f, cast in %.2f s" % [hits.size(), power, seconds()]
+	if notes.has("held_too_long"):
+		return "It cracked in your hands. Shoot sooner, or chill it while you aim."
 	if burned:
 		return "It burst beside you. Push it away before you let go."
 	if notes.has("crack"):
@@ -64,6 +76,11 @@ func detail() -> String:
 	if notes.has("mana_faded"):
 		return "Loose mana leaked away."
 	return "It hit nothing."
+
+
+## False for a lone Brace, which is not worth a report.
+func has_gather() -> bool:
+	return words.any(func(w: Dictionary) -> bool: return w.word == Words.Id.GATHER)
 
 
 ## Names a spell after what is in the hands when it is let go.
@@ -93,6 +110,8 @@ static func name_of(hand: Array[SpellBody]) -> String:
 		noun = FALLING[state]
 	elif b.is_shell and inner.is_whirl():
 		noun = ["Bottled " + WHIRLS[state][0].to_lower(), "bottled " + WHIRLS[state][1]]
+	elif not b.is_shell and b.splinter:
+		noun = ["Ice splinter", "ice splinters"]
 	elif b.is_shell and b.mana_in(SpellBody.State.FIRE) > 0.3 and b.mana_in(SpellBody.State.ICE) > 0.3:
 		noun = ["Twin-heart ball", "twin-heart balls"]
 	elif b.is_shell:

@@ -14,6 +14,11 @@ const GALLERY_EDGE := 10.7
 const BAY := 6.0
 const SLICES := 4
 
+## How a part of the hall makes way for the high camera: the roof rises, columns
+## in front of you sink, and the gallery slides into the wall.
+enum Part { FIXED, ROOF, COLUMN, GALLERY }
+const LIFT := 9.0
+
 const START := Vector3(0.0, 0.0, 13.0)
 
 ## x, z of the reading tables. They stop the mage, not spells.

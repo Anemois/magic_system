@@ -66,6 +66,8 @@ func _process(delta: float) -> void:
 
 	_flash = move_toward(_flash, 0.0, delta * 4.0)
 	burning = move_toward(burning, 0.0, delta)
+	if target != null:
+		burning = maxf(burning, minf(target.burning, 1.0))      # what the rules say, not only the last hit
 	if burning > 0.0 and fx != null:
 		_owed += delta * 26.0 * Fx.density
 		while _owed >= 1.0:
@@ -73,8 +75,14 @@ func _process(delta: float) -> void:
 			var spot := Vector3(randf_range(-0.34, 0.34), randf_range(0.5, 1.7), randf_range(-0.2, 0.34))
 			fx.puff(pivot.global_transform * spot, Vector3(0, 0.6, 0), randf_range(0.30, 0.62), 0.55, Fx.Look.FLAME, 2.6, 0.0, Vector2(0.9, 0.3))
 	var frozen := target != null and target.frozen > 0.0
+	var wet := target != null and target.wet > 0.0 and not frozen
 	var glow := maxf(_flash, minf(burning, 1.0) * 0.22)
 	var c := _hue.lerp(Color(1.0, 0.45, 0.16), 0.0 if _flash > 0.1 else 1.0)
+	if wet and _flash <= 0.1 and burning <= 0.0:
+		c = Color(0.08, 0.36, 0.95)
+		glow = maxf(glow, minf(target.wet, 1.0) * 0.30)
+	if wet and fx != null and randf() < delta * 14.0:              # dripping
+		fx.streak(position + Vector3(randf_range(-0.45, 0.45), randf_range(0.5, 1.7), randf_range(-0.1, 0.4)), Vector3.ZERO, 0.35, 0.5, Fx.SPARK[5], -9.0)
 	if frozen:
 		c = Color(0.25, 0.75, 1.0)
 		glow = maxf(glow, minf(target.frozen, 1.0) * 0.55)

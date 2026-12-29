@@ -3,11 +3,11 @@ extends Node3D
 ## Every effect in the game. All particles live in three shared systems, so a
 ## screen full of spells costs the same number of draw calls as one spell.
 
-enum Look { FLAME, SMOKE, FROST, STEAM, MANA, VIOLET }
+enum Look { FLAME, SMOKE, FROST, STEAM, MANA, VIOLET, WATER, PLASMA, CLOUD }
 
-const LOOK_OF: Array[Look] = [Look.MANA, Look.FLAME, Look.FROST, Look.VIOLET, Look.STEAM]   # by SpellBody.State
-const GLOW: Array[Color] = [Color(0.25, 0.55, 1.0), Color(1.0, 0.50, 0.17), Color(0.45, 0.92, 1.0), Color(0.70, 0.45, 1.0), Color(0.75, 0.80, 0.95)]
-const SPARK: Array[Color] = [Color(0.9, 2.0, 3.4), Color(5.0, 3.0, 1.0), Color(1.3, 2.7, 2.8), Color(3.2, 2.2, 5.0), Color(1.6, 1.7, 2.0)]
+const LOOK_OF: Array[Look] = [Look.MANA, Look.FLAME, Look.FROST, Look.VIOLET, Look.STEAM, Look.WATER, Look.PLASMA, Look.CLOUD]   # by SpellBody.State
+const GLOW: Array[Color] = [Color(0.25, 0.55, 1.0), Color(1.0, 0.50, 0.17), Color(0.45, 0.92, 1.0), Color(0.70, 0.45, 1.0), Color(0.75, 0.80, 0.95), Color(0.22, 0.62, 1.0), Color(1.0, 0.36, 0.72), Color(0.56, 0.50, 1.0)]
+const SPARK: Array[Color] = [Color(0.9, 2.0, 3.4), Color(5.0, 3.0, 1.0), Color(1.3, 2.7, 2.8), Color(3.2, 2.2, 5.0), Color(1.6, 1.7, 2.0), Color(0.7, 1.7, 2.8), Color(5.0, 1.9, 3.8), Color(2.6, 2.2, 5.0)]
 
 const PUFFS := 1100
 const STREAKS := 1100
@@ -207,14 +207,14 @@ func blast(at: Vector3, power: float, radius: float, state: SpellBody.State) -> 
 	var glow := GLOW[state]
 	var star := _show("star")
 	star.position = at
-	star.scale = Vector3.ONE * size * (0.75 if state == SpellBody.State.STEAM else 1.0)
+	star.scale = Vector3.ONE * size * (0.75 if state == SpellBody.State.STEAM or state == SpellBody.State.WATER else 1.0)
 	star.set_instance_shader_parameter("tint", Color(glow.r, glow.g * 0.9, glow.b * 0.75))
 	if at.y < 3.0:
 		var ring := _show("ring")
 		ring.position = Vector3(at.x, 0.035, at.z)
 		ring.scale = Vector3.ONE * size * (0.9 + 0.2 * size)
 		ring.set_instance_shader_parameter("tint", glow)
-	if at.y < 1.8:
+	if at.y < 1.8 and state != SpellBody.State.WATER and state != SpellBody.State.STEAM:
 		var mark := _show("scorch")
 		mark.position = Vector3(at.x, 0.018 + _rng.randf() * 0.01, at.z)
 		mark.scale = Vector3.ONE * (0.5 + size * 0.55)
@@ -222,7 +222,16 @@ func blast(at: Vector3, power: float, radius: float, state: SpellBody.State) -> 
 		mark.set_instance_shader_parameter("tint", glow)
 	match state:
 		SpellBody.State.FIRE:
-			_fire(at, size, room)
+			_fire(at, size, room, Look.FLAME, SPARK[1])
+		SpellBody.State.PLASMA:
+			_fire(at, size, room, Look.PLASMA, SPARK[6])
+		SpellBody.State.WATER:
+			for i in _n(18 * room):
+				var d := any_way()
+				puff(at + d * 0.2 * size, Vector3(d.x, absf(d.y) * 1.3 + 0.3, d.z) * _rng.randf_range(1.2, 3.6) * size, _rng.randf_range(0.4, 0.9) * size, _rng.randf_range(0.45, 0.8), Look.WATER, -8.0, 1.0, Vector2(0.6, 1.1))
+			for i in _n(40 * room):
+				var d := any_way()
+				streak(at + d * 0.1, Vector3(d.x, absf(d.y) + 0.6, d.z) * _rng.randf_range(2.5, 6.5) * minf(size, 1.7), _rng.randf_range(0.6, 1.3), 0.9, SPARK[5], -12.0, 0.4)
 		SpellBody.State.STEAM:
 			for i in _n(26 * room):
 				var d := any_way()
@@ -238,17 +247,17 @@ func blast(at: Vector3, power: float, radius: float, state: SpellBody.State) -> 
 				puff(at, any_way() * _rng.randf_range(1.0, 3.5) * size, _rng.randf_range(0.4, 0.8) * size, 0.5, LOOK_OF[state], 0.0, 4.0)
 
 
-func _fire(at: Vector3, size: float, room: float) -> void:
+func _fire(at: Vector3, size: float, room: float, flame: Look, spark: Color) -> void:
 	for i in _n(14 * room):
 		var d := any_way()
 		puff(at + d * 0.35 * size, d * _rng.randf_range(0.7, 2.7) * size, _rng.randf_range(0.9, 1.7) * size, _rng.randf_range(1.1, 1.5), Look.SMOKE, 1.1 * size, 2.1, Vector2(0.45, 1.25))
 	for i in _n(24 * room):
 		var d := any_way()
-		puff(at + d * 0.25 * size, d * _rng.randf_range(1.6, 5.4) * size, _rng.randf_range(0.65, 1.4) * size, _rng.randf_range(0.42, 0.66), Look.FLAME, 2.4 * size, 6.5, Vector2(0.75, 1.1))
+		puff(at + d * 0.25 * size, d * _rng.randf_range(1.6, 5.4) * size, _rng.randf_range(0.65, 1.4) * size, _rng.randf_range(0.42, 0.66), flame, 2.4 * size, 6.5, Vector2(0.75, 1.1))
 	for i in _n(48 * room):
 		var d := any_way()
 		d.y = absf(d.y) + 0.1
-		streak(at + d * 0.15, d * _rng.randf_range(3.5, 11.0) * minf(size, 1.7), _rng.randf_range(0.7, 1.5), _rng.randf_range(0.6, 1.1), SPARK[1], -9.0, 1.1)
+		streak(at + d * 0.15, d * _rng.randf_range(3.5, 11.0) * minf(size, 1.7), _rng.randf_range(0.7, 1.5), _rng.randf_range(0.6, 1.1), spark, -9.0, 1.1)
 	for i in _n(10 * room):
 		var d := any_way()
 		d.y = absf(d.y)
@@ -274,7 +283,7 @@ func arc(from: Vector3, to: Vector3, power: float) -> void:
 
 ## Shows everything once, out of sight, so no shader has to load in a fight.
 func warm_up(at: Vector3) -> void:
-	for state in 5:
+	for state in 8:
 		blast(at, 0.1, 0.05, state)
 	arc(at, at + Vector3.UP * 0.1, 0.1)
 	pages(at, 1)

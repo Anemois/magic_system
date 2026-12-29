@@ -9,11 +9,11 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabl
 const int FLAME = 0;
 const int SMOKE = 1;
 
-const vec3 INNER[6] = vec3[](vec3(2.10, 1.48, 0.33), vec3(0.15, 0.10, 0.34), vec3(0.75, 1.10, 1.15), vec3(1.05, 1.05, 1.15), vec3(0.55, 1.15, 2.0), vec3(1.9, 1.35, 2.6));
-const vec3 OUTER[6] = vec3[](vec3(1.35, 0.14, 0.008), vec3(0.030, 0.018, 0.095), vec3(0.10, 0.36, 0.55), vec3(0.42, 0.44, 0.60), vec3(0.05, 0.18, 1.1), vec3(0.42, 0.12, 1.2));
-const float POINTED[6] = float[](0.8, 0.0, 0.0, 0.0, 0.35, 0.5);
-const float OPACITY[6] = float[](1.0, 0.92, 0.55, 0.62, 0.8, 0.9);
-const float RISE[6] = float[](2.0, 0.5, 0.4, 0.9, 1.2, 3.0);
+const vec3 INNER[9] = vec3[](vec3(2.10, 1.48, 0.33), vec3(0.15, 0.10, 0.34), vec3(0.75, 1.10, 1.15), vec3(1.05, 1.05, 1.15), vec3(0.55, 1.15, 2.0), vec3(1.9, 1.35, 2.6), vec3(0.55, 1.1, 1.5), vec3(2.6, 1.8, 2.5), vec3(0.21, 0.15, 0.58));
+const vec3 OUTER[9] = vec3[](vec3(1.35, 0.14, 0.008), vec3(0.030, 0.018, 0.095), vec3(0.10, 0.36, 0.55), vec3(0.42, 0.44, 0.60), vec3(0.05, 0.18, 1.1), vec3(0.42, 0.12, 1.2), vec3(0.03, 0.22, 0.58), vec3(1.5, 0.09, 0.72), vec3(0.022, 0.016, 0.085));
+const float POINTED[9] = float[](0.8, 0.0, 0.0, 0.0, 0.35, 0.5, 0.0, 0.8, 0.0);
+const float OPACITY[9] = float[](1.0, 0.92, 0.55, 0.62, 0.8, 0.9, 0.8, 1.0, 0.92);
+const float RISE[9] = float[](2.0, 0.5, 0.4, 0.9, 1.2, 3.0, 0.3, 3.0, 0.6);
 
 varying float age;
 varying float seed;
@@ -22,7 +22,7 @@ varying flat int look;
 void vertex() {
 	float a = INSTANCE_CUSTOM.x;
 	age = INSTANCE_CUSTOM.y;
-	look = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 5);
+	look = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 8);
 	seed = INSTANCE_CUSTOM.w;
 	float size = length(MODEL_MATRIX[0].xyz);
 	mat4 m = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);

@@ -13,6 +13,7 @@
 [ext_resource type="Shader" path="res://shaders/impact_frame.gdshader" id="11"]
 [ext_resource type="Script" path="res://game/spell_painter.gd" id="12"]
 [ext_resource type="Script" path="res://ui/book_page.gd" id="13"]
+[ext_resource type="Script" path="res://ui/settings_page.gd" id="14"]
 
 [sub_resource type="ShaderMaterial" id="ink"]
 render_priority = -100
@@ -90,3 +91,10 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("13")
+
+[node name="Options" type="Control" parent="Screen"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("14")

@@ -49,6 +49,12 @@ for f0 in rng.uniform(1800,5200,14):
 save('burst_ice',room(x,.35,1.1,1.0),.75)
 d=1.3; n=int(R*d); x=bp(noise(d),700,7500)*env(n,.01,.32)+.9*sweep(d,95,40)*env(n,.004,.18)+.6*lp(noise(d),500)*env(n,.004,.2); save('burst_steam',room(x,.3,1.1,1.0),.8)
 d=.22; x=sum(a*np.sin(2*np.pi*f*t(d))*np.exp(-t(d)/k) for f,a,k in [(760,1,.035),(1420,.6,.025),(2300,.3,.018)]); save('bounce',room(x,.25,.6,.4),.4)
+d=.9; n=int(R*d); x=bp(noise(d),500,5200)*env(n,.004,.10)+.5*bp(noise(d),200,1400)*env(n,.03,.18)
+for f0 in rng.uniform(500,1500,16):
+    o=int(rng.uniform(.03,.5)*R); k=rng.uniform(.02,.05); q=np.sin(2*np.pi*np.cumsum(f0*(1+1.6*t(d)/.08*np.exp(-t(d)/.08)))/R)*np.exp(-t(d)/k)*rng.uniform(.2,.6); x[o:]+=q[:n-o]
+save('splash',room(x,.3,.9,.7),.6)
+d=2.4; n=int(R*d); e=env(n,.01,.55); x=lp(noise(d),190)*e*(.6+.4*np.sin(2*np.pi*np.cumsum(3+4*rng.random(n))/R))*5+hp(noise(d),1500)*env(n,.0005,.06)*.9+.8*sweep(d,120,38)*env(n,.004,.3); save('thunder',room(x,.45,1.5,1.4),.85)
+d=1.0; n=int(R*d); g=np.repeat(rng.random(n//90+1),90)[:n]; x=.8*sweep(d,150,42)*env(n,.002,.2)+bp(noise(d),700,6000)*env(n,.002,.16)+.6*np.sin(2*np.pi*np.cumsum(520+900*g)/R)*env(n,.002,.14); save('burst_plasma',room(x,.35,1.1,1.0),.85)
 # Loops: whole cycles so the ends join.
 d=3.0; n=int(R*d); X=np.fft.rfft(noise(d)); f=np.fft.rfftfreq(n,1/R); X*=np.exp(-((np.log(np.maximum(f,1)/420))/.75)**2); w=np.fft.irfft(X,n); w*=1+.55*np.sin(2*np.pi*t(d)*3)+.25*np.sin(2*np.pi*t(d)*7+1); save('whirl',w,.6,0)
 d=2.0; x=t(d); h=sum(a*np.sin(2*np.pi*f*x+p) for f,a,p in [(110,1,0),(110.5,.8,1),(165,.5,2),(220,.35,.5),(330,.12,1.2)]); h*=1+.12*np.sin(2*np.pi*4*x); save('hum',h,.5,0)

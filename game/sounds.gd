@@ -3,7 +3,9 @@ extends Node
 ## Plays sounds from a small fixed set of players, plus loops for the held spell.
 
 const FILES: Array[String] = ["gather", "chill", "chill_done", "kindle", "freeze", "charge", "shell", "push", "split", "rune", "brace", "whoosh", "throw", "dash",
-	"boom_small", "boom_big", "burst_ice", "burst_steam", "zap", "crack", "bounce", "fizzle", "clank"]
+	"splash", "thunder", "burst_plasma", "boom_small", "boom_big", "burst_ice", "burst_steam", "zap", "crack", "bounce", "fizzle", "clank"]
+
+const LOUDEST := -6.0                       # the whole game at 100%
 
 var _files := {}
 var _flat: Array[AudioStreamPlayer] = []
@@ -17,14 +19,21 @@ var _recent := {}                           # name -> when it last played
 func _ready() -> void:
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())   # a swarm's four booms must not distort
+	for bus: String in ["Effects", "Ambience"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	for f: String in FILES:
 		_files[f] = load("res://audio/%s.wav" % f)
 	for i in 10:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Effects"
 		add_child(p)
 		_flat.append(p)
 	for i in 8:
 		var p := AudioStreamPlayer3D.new()
+		p.bus = "Effects"
 		p.unit_size = 14.0
 		p.max_db = 3.0
 		add_child(p)
@@ -34,10 +43,22 @@ func _ready() -> void:
 	_loop("hall_wind", -21.0)
 	_wind = AudioStreamPlayer3D.new()
 	_wind.stream = _looped("whirl")
+	_wind.bus = "Effects"
 	_wind.unit_size = 9.0
 	_wind.volume_db = -80.0
 	add_child(_wind)
 	_wind.play()
+
+
+## A slider position from 0 to 1. Half as far sounds about half as loud.
+static func loudness(slider: float) -> float:
+	return -80.0 if slider <= 0.001 else 33.2 * log(slider) / log(10.0)
+
+
+func set_volume(bus: String, slider: float) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	AudioServer.set_bus_volume_db(i, loudness(slider) + (LOUDEST if bus == "Master" else 0.0))
+	AudioServer.set_bus_mute(i, slider <= 0.001)
 
 
 func play(name: String, pitch := 1.0, volume := 0.0) -> void:
@@ -95,6 +116,7 @@ func _loop(name: String, volume: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = _looped(name)
 	p.volume_db = volume
+	p.bus = "Ambience"
 	add_child(p)
 	p.play()
 	return p

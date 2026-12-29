@@ -10,7 +10,30 @@ uniform float fill = 0.30;
 uniform float rim = 0.5;
 uniform float glow_boost = 3.0;
 
+global uniform vec4 open_view;           // xz the mage, w 1 when the camera is up high, y the same for columns
+
 instance uniform vec4 flash : source_color = vec4(1.0, 0.5, 0.2, 0.0);
+
+// From up high the hall makes way: UV.x says how (HallPlan.Part), UV2 where a
+// column stands. Shadows stay as they were, so the light does not jump.
+void vertex() {
+	int part = int(UV.x + 0.5);
+	if (part > 0 && open_view.y > 0.0 && !IN_SHADOW_PASS) {
+		if (part == 1) {
+			VERTEX.y += 9.0 * open_view.w;
+		} else if (part == 2) {
+			vec2 eye = CAMERA_POSITION_WORLD.xz;
+			vec2 way = open_view.xz - eye;
+			float t = clamp(dot(UV2 - eye, way) / max(dot(way, way), 0.01), 0.0, 1.0);
+			float gap = distance(UV2, eye + way * t);
+			float wide = mix(3.6, 1.5, t);        // things close to the camera cover more
+			float sink = (1.0 - smoothstep(wide, wide + 0.9, gap)) * open_view.y;
+			VERTEX.y = min(VERTEX.y, mix(9.6, 1.1, sink));
+		} else {
+			VERTEX.x = sign(VERTEX.x) * mix(abs(VERTEX.x), 12.75, open_view.w);
+		}
+	}
+}
 
 void fragment() {
 	vec3 world_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

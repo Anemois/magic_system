@@ -8,6 +8,13 @@ var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
 var _i := PackedInt32Array()
+var _marks: Array[Vector4] = []            # first vertex, kind, x, z
+
+
+## What the toon material does with the shapes added from now on, when the camera
+## goes up high. See HallPlan.Part.
+func mark(kind: int, x := 0.0, z := 0.0) -> void:
+	_marks.append(Vector4(_v.size(), kind, x, z))
 
 
 func add(mesh: Mesh, at: Transform3D, color: Color, glow := 0.0) -> void:
@@ -143,6 +150,19 @@ func commit(material: Material) -> ArrayMesh:
 	a[Mesh.ARRAY_NORMAL] = _n
 	a[Mesh.ARRAY_COLOR] = _c
 	a[Mesh.ARRAY_INDEX] = _i
+	if not _marks.is_empty():
+		var kinds := PackedVector2Array()
+		var places := PackedVector2Array()
+		var now := Vector4.ZERO
+		var next := 0
+		for k in _v.size():
+			while next < _marks.size() and int(_marks[next].x) <= k:
+				now = _marks[next]
+				next += 1
+			kinds.append(Vector2(now.y, 0))
+			places.append(Vector2(now.z, now.w))
+		a[Mesh.ARRAY_TEX_UV] = kinds
+		a[Mesh.ARRAY_TEX_UV2] = places
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	m.surface_set_material(0, material)

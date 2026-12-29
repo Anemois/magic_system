@@ -4,6 +4,7 @@ extends Node3D
 ## ground marks and beads. A hundred spells cost the same six draw calls as one.
 
 const FLAMES_PER_SECOND := 850.0            # shared by everything that burns
+const RING := 8                             # the look after the eight states in ground.gdshader
 const MOST := {"core": 260, "crystal": 160, "shell": 300, "funnel": 40, "ground": 110, "bead": 260}
 
 ## What the picture remembers about one body between frames.
@@ -141,7 +142,7 @@ func paint(b: SpellBody, at: Vector3, drift: Vector3, held: bool, delta: float) 
 		_paint_body(b, p, k, held, speed, delta)
 	if b.senses and not held:
 		var r := SpellSim.sense_reach(b) + Target.RADIUS
-		_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(p.x, 0.03, p.z)), Color(5, clampf(k.age * 2.0, 0.0, 1.0), 0, b.id % 17 * 0.13))
+		_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(p.x, 0.03, p.z)), Color(RING, clampf(k.age * 2.0, 0.0, 1.0), 0, b.id % 17 * 0.13))
 	if b.pull > 0.0:
 		_trickle_in(b, p, k, held, delta)
 	if held or _crowd <= 12:
@@ -160,14 +161,14 @@ func freeze(at: Vector3, amount: float, seed_from: int) -> void:
 
 ## A ring on the floor where something will land.
 func mark(at: Vector3, r: float) -> void:
-	_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(at.x, 0.03, at.z)), Color(5, 0.9, 0, 0))
+	_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(at.x, 0.03, at.z)), Color(RING, 0.9, 0, 0))
 
 
 func _paint_body(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3, delta: float) -> void:
 	var fast := speed.length()
 	var tail := 0.0 if held else clampf(fast * 0.24, 0.0, 3.2)
 	var inside: Array[Vector2] = []             # x state, y mana
-	for state in 5:
+	for state in 8:
 		var m := b.mana_in(state)
 		if m > 0.04:
 			inside.append(Vector2(state, m))
@@ -184,7 +185,7 @@ func _paint_body(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3, 
 			spot += k.facing * Vector3(cos(a), sin(a), 0.0) * k.size * 0.42
 			s *= 0.42 + 0.35 * inside[i].y / total
 		_paint_core(state, spot, s, k, tail, held)
-		_shed(state, spot, s, k, held, speed.limit_length(20.0) * 0.5, delta, inside.size())
+		_shed(state, spot, s, k, held, speed.limit_length(20.0) * 0.5, delta, inside.size(), b.is_cloud() and not held and k.age > 0.4)
 	if b.is_shell:
 		_paint_shells(b, p, k, held, delta)
 
@@ -201,11 +202,13 @@ func _paint_core(state: int, at: Vector3, s: float, k: Look, tail: float, held: 
 
 ## Flames, mist and sparks that fall off a spell. The total is shared, so ten
 ## fireballs each shed a tenth.
-func _shed(state: int, at: Vector3, s: float, k: Look, held: bool, carried: Vector3, delta: float, parts: int) -> void:
+func _shed(state: int, at: Vector3, s: float, k: Look, held: bool, carried: Vector3, delta: float, parts: int, roof := false) -> void:
 	if state == SpellBody.State.RAW:
 		return
+	var burns := state == SpellBody.State.FIRE or state == SpellBody.State.PLASMA
+	var zaps := state == SpellBody.State.BOLT or state == SpellBody.State.STORM or state == SpellBody.State.PLASMA
 	var rate := minf(FLAMES_PER_SECOND / _burning, 130.0) * Fx.density * (0.28 if held else 1.0) / parts
-	if state != SpellBody.State.FIRE:
+	if not burns:
 		rate *= 0.5
 	k.owed = minf(k.owed + rate * delta, 8.0)
 	while k.owed >= 1.0:
@@ -215,17 +218,24 @@ func _shed(state: int, at: Vector3, s: float, k: Look, held: bool, carried: Vect
 			var spread := at + way * s * 0.6 - carried * randf() * 0.06
 			var size := s * (randf_range(1.0, 2.0) if held else randf_range(1.5, 2.9))
 			match state:
-				SpellBody.State.FIRE:
-					fx.puff(spread, carried + way * 0.45 + Vector3.UP * 0.2, size, 0.40, Fx.Look.FLAME, 1.6, 2.5, Vector2(1.0, 0.3))
+				SpellBody.State.FIRE, SpellBody.State.PLASMA:
+					fx.puff(spread, carried + way * 0.45 + Vector3.UP * 0.2, size, 0.40, Fx.LOOK_OF[state], 1.6, 2.5, Vector2(1.0, 0.3))
 				SpellBody.State.ICE:
 					fx.puff(spread, carried * 0.6 + way * 0.2, size * 0.7, 0.6, Fx.Look.FROST, -0.8, 1.0, Vector2(0.6, 1.0))
 				SpellBody.State.STEAM:
 					fx.puff(spread, carried * 0.6 + way * 0.3, size * 0.8, 0.7, Fx.Look.STEAM, 0.8, 1.0, Vector2(0.6, 1.2))
+				SpellBody.State.STORM:
+					if not roof:                     # in the hands, or flying in a shell
+						fx.puff(at + way * s * 0.7, carried * 0.8 + way * 0.2, size * 0.9, 0.8, Fx.Look.CLOUD, 0.3, 1.0, Vector2(0.8, 1.1))
+					else:                            # a wide dark roof, with the sparks below it
+						fx.puff(at + Vector3(way.x * s * 3.2, 0.95 + way.y * 0.18, way.z * s * 3.2), carried * 0.8 + Vector3(way.x, 0.0, way.z) * 0.25, size * 1.9, 1.1, Fx.Look.CLOUD, 0.1, 1.0, Vector2(0.8, 1.15))
+				SpellBody.State.WATER:
+					fx.puff(spread, carried * 0.7 + way * 0.3, size * 0.45, 0.4, Fx.Look.WATER, -5.0, 0.5, Vector2(0.9, 0.4))
 				_:
 					fx.puff(spread, carried + way * 0.8, size * 0.7, 0.2, Fx.Look.VIOLET)
 		else:
-			var life := 0.8 if state != SpellBody.State.BOLT else 0.22
-			fx.streak(at + way * s * 0.6, carried * 0.5 + way * randf_range(0.4, 1.7) * (3.0 if state == SpellBody.State.BOLT else 1.0), randf_range(0.25, 0.5), life, Fx.SPARK[state], 0.9 if state == SpellBody.State.FIRE else -2.0, 0.6)
+			var fall := 0.9 if burns else (-9.0 if state == SpellBody.State.WATER else -2.0)
+			fx.streak(at + way * s * 0.6, carried * 0.5 + way * randf_range(0.4, 1.7) * (3.0 if zaps else 1.0), randf_range(0.25, 0.5), 0.22 if zaps else 0.8, Fx.SPARK[state], fall, 0.6)
 
 
 func _paint_shells(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -> void:
@@ -301,6 +311,16 @@ func _paint_patch(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 		match state:
 			SpellBody.State.FIRE:
 				fx.puff(at, Vector3(0, 0.7, 0), randf_range(0.45, 0.8), 0.5, Fx.Look.FLAME, 1.5, 0.0, Vector2(0.9, 0.4))
+			SpellBody.State.PLASMA:
+				fx.puff(at, Vector3(0, 0.8, 0), randf_range(0.4, 0.75), 0.45, Fx.Look.PLASMA, 1.5, 0.0, Vector2(0.9, 0.4))
+			SpellBody.State.WATER:
+				if randf() < 0.12:
+					fx.streak(at, Vector3(0, 1.6, 0), 0.3, 0.4, Fx.SPARK[5], -8.0)
+			SpellBody.State.STEAM:
+				fx.puff(at, Vector3(0, 2.6, 0), randf_range(0.5, 0.9), 0.8, Fx.Look.STEAM, 1.0, 0.8, Vector2(0.6, 1.4))
+			SpellBody.State.STORM:
+				if randf() < 0.4:
+					fx.streak(at, Vector3(cos(a) * 2.5, randf_range(0.5, 3.0), sin(a) * 2.5), 0.5, 0.2, Fx.SPARK[7])
 			SpellBody.State.BOLT:
 				fx.streak(at, Vector3(cos(a) * 2.0, randf_range(1.0, 4.0), sin(a) * 2.0), 0.5, 0.2, Fx.SPARK[3])
 			_:
@@ -350,7 +370,7 @@ func _ask_light(b: SpellBody, p: Vector3, held: bool, total: float) -> void:
 		lights.ask(b.id, p, Fx.GLOW[0], 0.55 + 0.25 * sqrt(total), 3.2 + 0.5 * sqrt(total))
 	else:
 		var high := Vector3(0, 0.9, 0) if b.is_whirl() and not held else (Vector3(0, 0.5, 0) if b.planted else Vector3.ZERO)
-		var strength := 0.62 if state == SpellBody.State.ICE or state == SpellBody.State.STEAM else 1.0
+		var strength := 0.62 if state in [SpellBody.State.ICE, SpellBody.State.STEAM] else (0.35 if state == SpellBody.State.WATER else 1.0)
 		lights.ask(b.id, p + high, Fx.GLOW[state], (1.5 + 0.85 * sqrt(total)) * flicker * (0.9 if held else 1.25) * strength, 4.5 + 1.9 * sqrt(total))
 
 

@@ -1,158 +1,330 @@
 class_name Player
 extends Node
-## Walking, dashing, looking and locking on. The left hand walks, the right hand
-## casts, and lock-on keeps the aim, so the mouse is only needed to look around.
+## The right hand: the mouse walks and aims. Up high, right click sends the mage
+## to a spot and the cursor shows where you point. Holding left click brings the
+## camera down to aim, and letting go shoots.
 
 const PACE := 5.2
-const PACE_CASTING := 3.7                   # slower with a spell in your hands
+const PACE_CASTING := 3.9                   # slower with a spell in your hands
+const PACE_AIMING := 2.7                    # and slower still while you aim
 const DASH_SPEED := 17.0
 const DASH_TIME := 0.20
 const DASH_REST := 0.85
-const MOUSE := 0.0022
+const LINGER := 0.16                        # stays down this long to see the shot leave
+const AIM_SPEED := 0.0020                   # radians per pixel of mouse movement
+const TURN_SPEED := 0.0045
+const BODY := 0.4
 
 signal dashed(way: Vector3)
+signal fired
+signal went_down
+signal went_up(cursor: Vector2)
 
 var caster: Caster
 var targets: Array[Target] = []
 var rig: CameraRig
 var mage: Mage
-var locked := true
-var target: Target
 var velocity := Vector3.ZERO
-var stick := Vector2.ZERO                   # set by tests and demos instead of the keys
+var cursor := Vector2.ZERO                  # where the pointer is on the screen
+var goal := Vector3.INF                     # where the mage is walking to
+var walk_held := false                      # right button down: the goal follows the cursor
+var turning := false                        # middle button down: the mouse turns the view
+var aiming := false
+var aim_scale := 1.0                        # this and the next few come from the settings
+var turn_scale := 1.0
+var upside_down := false
+var stay_high := false                      # never come down to aim
+var quick_shots := false                    # a quick click shoots from up high
+var hold_time := 0.18
+var point := Vector3.ZERO                   # what the cursor or crosshair is on
+var over: Target                            # the dummy it is on, if any
 
+var _let_go := false
+var _held := 0.0                            # how long the button has been down up high
+var _linger := 0.0
 var _dash_left := 0.0
 var _dash_rest := 0.0
 var _dash_way := Vector3.ZERO
+var _stuck := 0.0
+var _posts: Array[Vector3] = []             # x, z, radius of what you walk round
 
 
 func setup(from: Vector3) -> void:
 	caster.pos = from
 	rig.follow = from
-	target = _best(func(t: Target) -> float: return _angle_to(t) * 4.0 + from.distance_to(t.pos) * 0.1)
+	cursor = _screen() * Vector2(0.5, 0.35)
+	for p in HallPlan.pillars():
+		_posts.append(Vector3(p.x, p.y, p.z + 0.12 + BODY))
+	for t in HallPlan.TABLES:
+		for z: float in [-0.9, 0.0, 0.9]:
+			_posts.append(Vector3(t.x, t.y + z, 0.66 + BODY))
 	update(0.001)
-	_face(1.0)
 
 
-func look(by: Vector2) -> void:
-	if locked and target != null:
+func _screen() -> Vector2:
+	return get_viewport().get_visible_rect().size
+
+
+# --- mouse -----------------------------------------------------------------
+
+func move_mouse(at: Vector2, by: Vector2) -> void:
+	if rig.want_low:
+		if aiming:
+			rig.yaw -= by.x * AIM_SPEED * aim_scale
+			rig.pitch = clampf(rig.pitch - by.y * AIM_SPEED * aim_scale * (-1.0 if upside_down else 1.0), -1.1, 0.75)
+	elif turning:
+		rig.yaw -= by.x * TURN_SPEED * turn_scale
+	else:
+		cursor = at
+
+
+## Right button. While aiming it calls the shot off instead.
+func press_walk(down: bool) -> void:
+	if down and aiming:
+		cancel()
 		return
-	rig.yaw -= by.x * MOUSE
-	rig.pitch = clampf(rig.pitch - by.y * MOUSE, -1.1, 0.75)
+	walk_held = down and not rig.want_low
+	if walk_held:
+		_look_under_cursor()
+		walk_to(_floor_under(cursor))
 
 
-## Next target to the left (-1) or right (1) of the one you are looking at.
-func switch_target(side: float) -> void:
-	locked = true
-	var old := target
-	var next := _best(func(t: Target) -> float:
-		var turn := -_angle_from(t) * side
-		return 99.0 if t == old or turn < 0.0 else turn + caster.pos.distance_to(t.pos) * 0.01)
-	if next == null or next == old or -_angle_from(next) * side < 0.0:
-		next = _best(func(t: Target) -> float: return 99.0 if t == old else -_angle_from(t) * side)    # wrap round
-	target = next
+func walk_to(spot: Vector3) -> void:
+	goal = HallPlan.keep_inside(Vector3(spot.x, 0.0, spot.z), BODY)
+	_stuck = 0.0
 
 
-func toggle_lock() -> void:
-	locked = not locked
-	if locked:
-		target = _best(func(t: Target) -> float: return _angle_to(t) * 4.0 + caster.pos.distance_to(t.pos) * 0.08)
+func press_aim() -> void:
+	if aiming:
+		return
+	walk_held = false                          # keeps walking to the last spot
+	aiming = true
+	_let_go = false
+	_linger = 0.0
+	_held = 0.0
+	if not (stay_high or quick_shots):
+		_come_down()
+
+
+func _come_down() -> void:
+	if not rig.want_low:
+		_look_under_cursor()
+		rig.drop_to(over.center() if over != null else point + Vector3.UP * 1.0)
+		went_down.emit()
+
+
+## The shot leaves now, or as soon as the camera is down.
+func let_go() -> void:
+	if aiming:
+		_let_go = true
+
+
+## Back up without shooting. The spell stays in your hands.
+func cancel() -> void:
+	if aiming or rig.want_low:
+		aiming = false
+		_let_go = false
+		if rig.want_low:
+			_go_up()
+
+
+func _go_up() -> void:
+	_linger = 0.0
+	rig.rise()
+	cursor = rig.high_screen(over.center() if over != null else point, _screen())
+	cursor = cursor.clamp(Vector2(40, 40), _screen() - Vector2(40, 40))
+	went_up.emit(cursor)
 
 
 func dash() -> bool:
 	if _dash_rest > 0.0:
 		return false
-	var way := _wish()
-	_dash_way = way.normalized() if way.length() > 0.1 else -(Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD)
+	var way: Vector3
+	if rig.want_low:                            # no cursor down here: along your walk, or away
+		way = velocity if velocity.length() > 0.6 else -rig.ahead()
+	else:
+		way = _floor_under(cursor) - caster.pos
+	way.y = 0.0
+	if way.length() < 0.2:
+		return false
+	_dash_way = way.normalized()
 	_dash_left = DASH_TIME
 	_dash_rest = DASH_REST
+	if goal != Vector3.INF and (goal - caster.pos).dot(_dash_way) < 0.0:
+		goal = Vector3.INF                      # do not run straight back
 	dashed.emit(_dash_way)
 	return true
 
 
+# --- every frame -----------------------------------------------------------
+
 func update(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	_dash_rest = maxf(0.0, _dash_rest - delta)
-	var wish := _wish() * (PACE_CASTING if not caster.hand.is_empty() else PACE)
+	if walk_held:
+		walk_to(_floor_under(cursor))
+	_walk(delta)
+	rig.follow = rig.follow.lerp(caster.pos, 1.0 - exp(-16.0 * delta))
+	rig.update(delta)
+	if rig.want_low:
+		_look_ahead()
+	else:
+		_look_under_cursor()
+	_face(delta)
+	mage.position = caster.pos
+	mage.rotation.y = caster.yaw
+	mage.visible = rig.near > 0.6 or rig.first_person
+	mage.look_through(rig.first_person and rig.low > 0.55)
+	mage.walk = Basis(Vector3.UP, -caster.yaw) * velocity
+	_aim()
+
+	if aiming and not rig.want_low:              # still up high
+		_held += delta
+		if _let_go:
+			aiming = false
+			_let_go = false
+			fired.emit()
+		elif quick_shots and not stay_high and _held >= hold_time:
+			_come_down()
+	elif aiming and _let_go and rig.is_down():
+		aiming = false
+		_let_go = false
+		_linger = LINGER
+		fired.emit()
+	elif _linger > 0.0:
+		_linger -= delta
+		if _linger <= 0.0:
+			_go_up()
+
+
+func _walk(delta: float) -> void:
+	var wish := Vector3.ZERO
+	if goal != Vector3.INF:
+		var left := Vector2(goal.x - caster.pos.x, goal.z - caster.pos.z).length()
+		if left < 0.12:
+			goal = Vector3.INF
+		else:
+			var pace := PACE_AIMING if rig.want_low or aiming else (PACE_CASTING if not caster.hand.is_empty() else PACE)
+			wish = _way_to(goal) * minf(pace, left * 9.0)
 	if _dash_left > 0.0:
 		_dash_left -= delta
 		velocity = _dash_way * DASH_SPEED
 	else:
-		velocity = velocity.lerp(wish, 1.0 - exp(-13.0 * delta))
+		velocity = velocity.lerp(wish, 1.0 - exp(-16.0 * delta))
 	var before := caster.pos
-	caster.pos = HallPlan.keep_inside(caster.pos + velocity * delta, 0.4)
-	for t in targets:                            # walk round the dummies, not through them
+	caster.pos = HallPlan.keep_inside(caster.pos + velocity * delta, BODY)
+	for t in targets:                            # round the dummies, not through them
 		if t.pos.y < 0.8:
 			caster.pos = HallPlan._push_out(caster.pos, Vector2(t.pos.x, t.pos.z), 0.85)
 	velocity = ((caster.pos - before) / delta).limit_length(DASH_SPEED)
 	caster.moving = velocity.length() > 0.6
-	_face(1.0 - exp(-9.0 * delta))
-	rig.follow = rig.follow.lerp(caster.pos, 1.0 - exp(-16.0 * delta))
-
-	caster.yaw = rig.yaw
-	mage.position = caster.pos
-	mage.visible = rig.near > 0.6
-	mage.rotation.y = rig.yaw
-	mage.walk = Basis(Vector3.UP, -rig.yaw) * velocity
-	_aim()
+	_stuck = _stuck + delta if goal != Vector3.INF and velocity.length() < 0.4 else 0.0
+	if _stuck > 0.4 and not walk_held:
+		goal = Vector3.INF
 
 
-func _wish() -> Vector3:
-	var s := stick
-	if s == Vector2.ZERO:
-		s.x = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-		s.y = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-	return (Basis(Vector3.UP, rig.yaw) * Vector3(s.x, 0.0, -s.y)).limit_length(1.0)
+## Straight to the spot, or past the side of the first thing in the way.
+func _way_to(spot: Vector3) -> Vector3:
+	var from := Vector2(caster.pos.x, caster.pos.z)
+	var to := Vector2(spot.x, spot.z)
+	for turn in 2:                               # going round one thing can meet another
+		var hit := _first_post(from, to)
+		if hit == Vector3.INF:
+			break
+		var c := Vector2(hit.x, hit.y)
+		var dir := (to - from).normalized()
+		var side := 1.0 if dir.cross(c - from) < 0.0 else -1.0
+		to = c + dir.orthogonal() * -side * hit.z * 1.12
+	var way := to - from
+	return Vector3(way.x, 0.0, way.y).normalized()
 
 
-func _face(blend: float) -> void:
-	if not locked or target == null:
-		return
-	var to := target.center() - (caster.pos + Vector3.UP * 1.9)
-	var flat := Vector2(to.x, to.z).length()
-	if flat < 0.7:
-		return
-	rig.yaw = lerp_angle(rig.yaw, atan2(-to.x, -to.z), blend)
-	var tip := clampf(atan2(to.y, flat) * 0.6 - 0.09, -0.35, 0.45)
-	rig.pitch = lerpf(rig.pitch, tip, blend * 0.7)
+func _first_post(from: Vector2, to: Vector2) -> Vector3:
+	var best := Vector3.INF
+	var length := from.distance_to(to)
+	var dir := (to - from) / maxf(length, 0.001)
+	var soonest := length - 0.05
+	var posts := _posts.duplicate()
+	for t in targets:
+		if t.pos.y < 0.8:
+			posts.append(Vector3(t.pos.x, t.pos.z, 0.86))
+	for p: Vector3 in posts:
+		var c := Vector2(p.x, p.y) - from
+		var along := c.dot(dir)
+		var off := absf(dir.cross(c))
+		if along <= 0.0 or off >= p.z * 0.97:
+			continue
+		var start := along - sqrt(p.z * p.z - off * off)
+		if start < soonest:
+			soonest = start
+			best = p
+	return best
+
+
+## Empty hands look where they walk. A spell in hand looks where you point.
+func _face(delta: float) -> void:
+	var facing := caster.yaw
+	if rig.want_low:
+		facing = rig.yaw
+	elif not caster.hand.is_empty() or not caster.waiting.is_empty():
+		var to := point - caster.pos
+		if Vector2(to.x, to.z).length() > 0.5:
+			facing = atan2(-to.x, -to.z)
+	elif velocity.length() > 0.8:
+		facing = atan2(-velocity.x, -velocity.z)
+	caster.yaw = lerp_angle(caster.yaw, facing, 1.0 - exp(-(30.0 if rig.want_low else 13.0) * delta))
+
+
+# --- pointing --------------------------------------------------------------
+
+func _floor_under(at: Vector2) -> Vector3:
+	var eye := rig.camera.project_ray_origin(at)
+	var way := rig.camera.project_ray_normal(at)
+	var far := minf(-eye.y / way.y, 45.0) if way.y < -0.02 else 45.0
+	var p := eye + way * far
+	return Vector3(clampf(p.x, -HallPlan.SHELF_FACE, HallPlan.SHELF_FACE), 0.0, clampf(p.z, -HallPlan.HALF_LONG + 0.6, HallPlan.HALF_LONG - 0.6))
+
+
+func _look_under_cursor() -> void:
+	point = _floor_under(cursor)
+	over = _target_on(rig.camera.project_ray_origin(cursor), rig.camera.project_ray_normal(cursor), 0.5)
+	if over != null:
+		point = over.pos
+
+
+## Down low: what the middle of the screen covers.
+func _look_ahead() -> void:
+	var eye := rig.camera.global_position
+	var way := rig.ahead()
+	over = _target_on(eye, way, 0.36)
+	var far := 14.0
+	if over != null:
+		far = (over.center() - eye).dot(way)
+	elif way.y < -0.03:
+		far = minf((0.3 - eye.y) / way.y, 30.0)
+	point = eye + way * far
+
+
+## The nearest dummy whose body the ray passes within `wide` of.
+func _target_on(eye: Vector3, way: Vector3, wide: float) -> Target:
+	var best: Target = null
+	var least := 60.0
+	for t in targets:
+		var pair := Geometry3D.get_closest_points_between_segments(eye, eye + way * 60.0, t.pos + Vector3(0, 0.35, 0), t.pos + Vector3(0, Target.HEIGHT - 0.2, 0))
+		var along := eye.distance_to(pair[0])
+		if pair[0].distance_to(pair[1]) < wide and along > 1.5 and along < least:
+			least = along
+			best = t
+	return best
 
 
 func _aim() -> void:
-	var hand := caster.hand_pos()
-	var at: Vector3
-	if locked and target != null:
-		at = target.center()
-	else:
-		var eye := rig.camera.global_position
-		var way := rig.ahead()
-		var far := 14.0
-		for t in targets:                        # aim at what the middle of the screen covers
-			var along := (t.center() - eye).dot(way)
-			if along > 3.0 and t.distance(eye + way * along) < 0.35:
-				far = minf(far, along)
-		if way.y < -0.05:
-			far = minf(far, (0.3 - eye.y) / way.y)
-		at = eye + way * far
-	var to := at - hand
+	var at := point
+	if over != null and not rig.want_low:
+		at = over.center()
+	elif not rig.want_low:
+		at += Vector3.UP * 0.9                   # chest height above the spot you point at
+	var to := at - caster.hand_pos()
 	if to.length() > 0.4:
 		caster.aim = to.normalized()
 		caster.aim_distance = to.length()
-
-
-func _angle_from(t: Target) -> float:
-	return wrapf(atan2(-(t.pos.x - caster.pos.x), -(t.pos.z - caster.pos.z)) - rig.yaw, -PI, PI)
-
-
-func _angle_to(t: Target) -> float:
-	return absf(_angle_from(t))
-
-
-func _best(cost: Callable) -> Target:
-	var best: Target = null
-	var least := 1e9
-	for t in targets:
-		var c: float = cost.call(t)
-		if c < least:
-			least = c
-			best = t
-	return best

@@ -65,28 +65,44 @@ func _hall() -> void:
 	# Side walls and ceiling also keep the moonlight inside the window's shape.
 	for side: float in [-1.0, 1.0]:
 		b.box(Vector3(side * (w + 0.5), h / 2.0, 0), Vector3(1.0, h + 1.0, l * 2.0 + 2.0), STONE_DARK)
+		b.mark(HallPlan.Part.GALLERY)
 		_gallery(b, side)
+		b.mark(HallPlan.Part.FIXED)
 	b.box(Vector3(0, h + 0.6, 0), Vector3(w * 2.0 + 2.0, 1.0, l * 2.0 + 2.0), Color("211c42"))
 	_window_wall(slices[0])
 	_door_wall(slices[-1])
 
 	var rows := HallPlan.column_rows()
 	for z in rows:
+		at.call(z).mark(HallPlan.Part.ROOF)
 		_arch(at.call(z), z)
+		at.call(z).mark(HallPlan.Part.FIXED)
 	for side: float in [-1.0, 1.0]:
 		for z in rows:
-			_column(at.call(z), Vector3(side * HallPlan.COLUMN_X, 0, z))
-			_aisle_arch(at.call(z), side, z)
-			_gallery_brace(at.call(z), side, z)
+			var here: MeshBaker = at.call(z)
+			here.mark(HallPlan.Part.COLUMN, side * HallPlan.COLUMN_X, z)
+			_column(here, Vector3(side * HallPlan.COLUMN_X, 0, z))
+			here.mark(HallPlan.Part.ROOF)
+			_aisle_arch(here, side, z)
+			here.mark(HallPlan.Part.GALLERY)
+			_gallery_brace(here, side, z)
+			here.mark(HallPlan.Part.FIXED)
 		for k in rows.size() - 1:
 			var middle := rows[k] + HallPlan.BAY / 2.0
 			_shelf(at.call(middle), side, middle, 0.0)
 			_shelf(at.call(middle), side, middle, HallPlan.GALLERY_Y + 0.15)
+			at.call(middle).mark(HallPlan.Part.ROOF)
 			_side_arch(at.call(middle), side, middle)
+			at.call(middle).mark(HallPlan.Part.FIXED)
+	for slice in slices:
+		slice.mark(HallPlan.Part.GALLERY)
 	for z in range(-23, 24):
 		for side: float in [-1.0, 1.0]:
 			for part: float in [0.0, 0.5]:
 				at.call(z + part).cylinder(Vector3(side * HallPlan.GALLERY_EDGE, HallPlan.GALLERY_Y + 0.6, z + part), 0.028, 0.028, 0.95, 5, BRASS.darkened(0.15))
+
+	for slice in slices:
+		slice.mark(HallPlan.Part.FIXED)
 
 	for spot: Vector4 in [Vector4(-11.75, 0, 1.4, 1.0), Vector4(11.75, 0, -7.2, -1.0), Vector4(-11.75, 0, -16.8, 1.0), Vector4(11.75, 0, 10.8, -1.0)]:
 		_ladder(at.call(spot.z), Vector3(spot.x, spot.y, spot.z), spot.w)
@@ -96,8 +112,12 @@ func _hall() -> void:
 		_book_pile(at.call(z), Vector3(-HallPlan.COLUMN_X - 0.75, 0, z + rng.randf_range(-0.3, 0.3)))
 		if rng.randf() < 0.75:
 			_book_pile(at.call(z), Vector3(HallPlan.COLUMN_X + 0.8, 0, z + rng.randf_range(-0.3, 0.3)))
+	for slice in slices:
+		slice.mark(HallPlan.Part.ROOF)
 	for spot in HallPlan.LANTERNS:
 		_lantern(at.call(spot.z), spot, 7.4)
+	for slice in slices:
+		slice.mark(HallPlan.Part.GALLERY)
 	for spot in HallPlan.AISLE_LAMPS:
 		_lantern(at.call(spot.z), spot, HallPlan.GALLERY_Y - spot.y - 0.2)
 	_save(b, "hall_walls", toon)

@@ -1,6 +1,7 @@
 class_name Target
 extends RefCounted
-## Something that can be hit. It can be thrown, dragged, frozen and set alight.
+## Something that can be hit. It can be thrown, dragged, frozen, soaked and set
+## alight, and those change what the next spell does to it.
 
 const RADIUS := 0.333
 const HEIGHT := 1.9
@@ -11,7 +12,12 @@ var vel := Vector3.ZERO
 var home := Vector3.ZERO
 var path := Vector3.ZERO                   # slides back and forth along this
 var path_time := 0.0
-var frozen := 0.0
+var frozen := 0.0                          # seconds left
+var wet := 0.0
+var burning := 0.0
+var burn_clock := 0.0
+var lit_by := 0                            # the cast that set it alight
+var slip := 0.0                            # standing on an ice floor
 var restless := 0.0                        # seconds since it was last disturbed
 
 
@@ -23,7 +29,7 @@ func step(dt: float) -> void:
 	var goal := home + path * sin(path_time * 0.9)
 	if pos.y > 0.0 or vel.y > 0.0:
 		vel.y -= 9.8 * dt
-	elif frozen > 0.0:
+	elif frozen > 0.0 or (slip > 0.0 and restless < 2.5):
 		vel *= exp(-0.6 * dt)              # ice makes it slide
 	elif restless < 0.8:
 		vel *= exp(-5.0 * dt)

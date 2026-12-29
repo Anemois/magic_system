@@ -4,14 +4,14 @@
 [ext_resource type="ArrayMesh" path="res://game/art/dummy.res" id="2_3u3y7"]
 [ext_resource type="ArrayMesh" path="res://game/art/dummy_helmet.res" id="3_qqdu1"]
 
-[node name="Dummy" type="Node3D" unique_id=443720163]
+[node name="Dummy" type="Node3D" unique_id=2089634122]
 script = ExtResource("1_314yp")
 
-[node name="Pivot" type="Node3D" parent="." unique_id=803118941]
+[node name="Pivot" type="Node3D" parent="." unique_id=1788603737]
 
-[node name="Body" type="MeshInstance3D" parent="Pivot" unique_id=1776573411]
+[node name="Body" type="MeshInstance3D" parent="Pivot" unique_id=1199720469]
 mesh = ExtResource("2_3u3y7")
 
-[node name="Helmet" type="MeshInstance3D" parent="Pivot" unique_id=1027005568]
+[node name="Helmet" type="MeshInstance3D" parent="Pivot" unique_id=1789717166]
 transform = Transform3D(0.99280864, 0.119712204, 0, -0.119712204, 0.99280864, 0, 0, 0, 1, 0, 0, 0)
 mesh = ExtResource("3_qqdu1")

@@ -30,6 +30,6 @@ func _init() -> void:
 		if r.moved > 1.0: notes += " moves %.1f m" % r.moved
 		if r.frozen > 0.5: notes += " freezes %.1f s" % r.frozen
 		if r.events.has("arc"): notes += " %d arcs" % r.events.arc
-		if r.events.has("steam"): notes += " steam"
+		if not r.names.is_empty(): notes += "  [" + ", ".join(r.names.keys()) + "]"
 		print("%-20s %-28s hits %d  power %5.1f  from %.1f to %.1f s, most %d%s" % [spell, CastRecord.name_of_words(spell), r.hits.size(), r.power, r.first_hit, r.last_hit, r.most, notes])
 	quit()

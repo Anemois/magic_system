@@ -6,27 +6,27 @@
 [ext_resource type="ArrayMesh" path="res://game/art/mage_book.res" id="4_387a1"]
 [ext_resource type="ArrayMesh" path="res://game/art/mage_glove.res" id="5_3eps4"]
 
-[node name="Mage" type="Node3D" unique_id=865533654]
+[node name="Mage" type="Node3D" unique_id=629391644]
 script = ExtResource("1_qk81e")
 
-[node name="Body" type="Node3D" parent="." unique_id=1596783594]
+[node name="Body" type="Node3D" parent="." unique_id=1665847433]
 transform = Transform3D(0.98722726, 0, -0.15931821, 0, 1, 0, 0.15931821, 0, 0.98722726, 0, 0, 0)
 
-[node name="Robe" type="MeshInstance3D" parent="Body" unique_id=945518297]
+[node name="Robe" type="MeshInstance3D" parent="Body" unique_id=1117384536]
 mesh = ExtResource("2_kxqa2")
 
-[node name="Head" type="Node3D" parent="Body" unique_id=863024175]
+[node name="Head" type="Node3D" parent="Body" unique_id=990837086]
 
-[node name="Hood" type="MeshInstance3D" parent="Body/Head" unique_id=80310109]
+[node name="Hood" type="MeshInstance3D" parent="Body/Head" unique_id=1608811344]
 mesh = ExtResource("3_54atk")
 
-[node name="Book" type="MeshInstance3D" parent="." unique_id=1603313707]
+[node name="Book" type="MeshInstance3D" parent="." unique_id=1666709469]
 mesh = ExtResource("4_387a1")
 
-[node name="GloveLeft" type="MeshInstance3D" parent="." unique_id=1638636033]
+[node name="GloveLeft" type="MeshInstance3D" parent="." unique_id=1478912464]
 transform = Transform3D(-1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
 mesh = ExtResource("5_3eps4")
 
-[node name="GloveRight" type="MeshInstance3D" parent="." unique_id=1325196962]
+[node name="GloveRight" type="MeshInstance3D" parent="." unique_id=331089264]
 transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
 mesh = ExtResource("5_3eps4")

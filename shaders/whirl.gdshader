@@ -6,8 +6,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 #include "toon_light.gdshaderinc"
 
-const vec3 LIGHT_C[5] = vec3[](vec3(0.45, 0.85, 1.6), vec3(2.2, 1.35, 0.30), vec3(0.95, 1.35, 1.45), vec3(1.8, 1.25, 2.6), vec3(1.05, 1.07, 1.2));
-const vec3 DARK_C[5] = vec3[](vec3(0.035, 0.12, 0.75), vec3(1.25, 0.13, 0.012), vec3(0.09, 0.38, 0.72), vec3(0.30, 0.08, 0.95), vec3(0.30, 0.32, 0.5));
+const vec3 LIGHT_C[8] = vec3[](vec3(0.45, 0.85, 1.6), vec3(2.2, 1.35, 0.30), vec3(0.95, 1.35, 1.45), vec3(1.8, 1.25, 2.6), vec3(1.05, 1.07, 1.2), vec3(0.6, 1.15, 1.5), vec3(2.6, 1.2, 2.1), vec3(1.0, 0.9, 1.9));
+const vec3 DARK_C[8] = vec3[](vec3(0.035, 0.12, 0.75), vec3(1.25, 0.13, 0.012), vec3(0.09, 0.38, 0.72), vec3(0.30, 0.08, 0.95), vec3(0.30, 0.32, 0.5), vec3(0.02, 0.20, 0.58), vec3(1.1, 0.05, 0.6), vec3(0.10, 0.085, 0.34));
 
 varying flat float spin;
 varying flat float solid;
@@ -18,7 +18,7 @@ varying float up;
 void vertex() {
 	spin = INSTANCE_CUSTOM.x;
 	solid = INSTANCE_CUSTOM.y;
-	state = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 4);
+	state = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 7);
 	seed = INSTANCE_CUSTOM.w;
 	up = VERTEX.y;
 	float t = TIME * 2.4 + seed;
