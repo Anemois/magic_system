@@ -2,17 +2,22 @@ class_name Sounds
 extends Node
 ## Plays sounds from a small fixed set of players, plus loops for the held spell.
 
+const FILES: Array[String] = ["gather", "chill", "chill_done", "kindle", "freeze", "charge", "shell", "push", "split", "rune", "brace", "whoosh", "throw", "dash",
+	"boom_small", "boom_big", "burst_ice", "burst_steam", "zap", "crack", "bounce", "fizzle", "clank"]
+
 var _files := {}
 var _flat: Array[AudioStreamPlayer] = []
 var _placed: Array[AudioStreamPlayer3D] = []
 var _hum: AudioStreamPlayer
 var _crackle: AudioStreamPlayer
+var _wind: AudioStreamPlayer3D
+var _recent := {}                           # name -> when it last played
 
 
 func _ready() -> void:
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())   # a swarm's four booms must not distort
-	for f: String in ["gather", "chill", "chill_done", "kindle", "shell", "push", "split", "throw", "boom_small", "boom_big", "crack", "fizzle", "clank"]:
+	for f: String in FILES:
 		_files[f] = load("res://audio/%s.wav" % f)
 	for i in 10:
 		var p := AudioStreamPlayer.new()
@@ -27,6 +32,12 @@ func _ready() -> void:
 	_hum = _loop("hum", -80.0)
 	_crackle = _loop("crackle", -80.0)
 	_loop("hall_wind", -21.0)
+	_wind = AudioStreamPlayer3D.new()
+	_wind.stream = _looped("whirl")
+	_wind.unit_size = 9.0
+	_wind.volume_db = -80.0
+	add_child(_wind)
+	_wind.play()
 
 
 func play(name: String, pitch := 1.0, volume := 0.0) -> void:
@@ -40,6 +51,10 @@ func play(name: String, pitch := 1.0, volume := 0.0) -> void:
 
 
 func play_at(name: String, at: Vector3, pitch := 1.0, volume := 0.0) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _recent.get(name, -1000) < 35:          # twenty at once sound no better than one
+		return
+	_recent[name] = now
 	for p in _placed:
 		if not p.playing:
 			p.stream = _files[name]
@@ -62,12 +77,23 @@ func hold(heat: float, mana: float, fire: bool, delta: float) -> void:
 	_crackle.pitch_scale = 1.0 + warn * 0.7
 
 
-func _loop(name: String, volume: float) -> AudioStreamPlayer:
-	var p := AudioStreamPlayer.new()
+## The howl of the strongest whirlwind, placed where it is.
+func wind(at: Vector3, strength: float, delta: float) -> void:
+	_wind.position = at if strength > 0.0 else _wind.position
+	var loud := -80.0 if strength <= 0.0 else minf(-13.0 + strength * 1.6, -2.0)
+	_wind.volume_db = lerpf(_wind.volume_db, loud, 1.0 - exp(-(9.0 if loud > _wind.volume_db else 3.0) * delta))
+
+
+func _looped(name: String) -> AudioStreamWAV:
 	var s: AudioStreamWAV = load("res://audio/%s.wav" % name).duplicate()
 	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	s.loop_end = int(s.get_length() * s.mix_rate)
-	p.stream = s
+	return s
+
+
+func _loop(name: String, volume: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = _looped(name)
 	p.volume_db = volume
 	add_child(p)
 	p.play()

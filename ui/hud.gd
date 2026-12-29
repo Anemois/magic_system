@@ -1,6 +1,6 @@
 class_name Hud
 extends Control
-## The word keys, the heat ribbon and the result of the last cast.
+## The word tiles, the heat ribbon, the lock-on mark and the last result.
 
 const INK := Color("130c26")
 const PAPER := Color("f3e3bd")
@@ -8,28 +8,42 @@ const EMBER := Color("ff7a2e")
 const RED := Color("ff3b2a")
 const FROST := Color("66e6ef")
 const DIM := Color(0.95, 0.89, 0.74, 0.62)
-const WORD_KEYS: Array[String] = ["A", "S", "D", "F", "J", "K"]
-const HINTS: Array[String] = ["adds mana", "cools it", "lights it", "seals it", "throws it", "halves it"]
+const TILE := Vector2(104, 60)
+const GAP := 7.0
+const COLUMNS := 6
 
 var record: CastRecord
 var sim: SpellSim
+var book: Spellbook
+var lock_at := Vector2.INF                  # where the locked target is on screen
+var lock_size := 60.0
+var dash_ready := 1.0
 var guides := true
 var stats := ""
-var quality_name := ""
 
-var _press: Array[float] = [0, 0, 0, 0, 0, 0, 0]
+var _press: Array[float] = []               # one per tile
+var _space := 0.0
 var _callouts: Array[Dictionary] = []
 var _title := ""
 var _detail := ""
 var _good := false
 var _shown := 0.0
-var _hint := 9.0
+var _hint := 14.0
 var _display: Font = load("res://fonts/GrenzeGotisch-Bold.woff2")
 var _text: Font = load("res://fonts/Grenze-Medium.woff2")
 
 
-func pressed(index: int) -> void:
-	_press[index] = 1.0
+func _ready() -> void:
+	_press.resize(Words.COUNT)
+	_press.fill(0.0)
+
+
+func pressed(word: int) -> void:
+	_press[book.words.find(word)] = 1.0
+
+
+func let_go() -> void:
+	_space = 1.0
 
 
 ## The spoken word appears beside the hands for a moment.
@@ -61,6 +75,7 @@ func hide_hint() -> void:
 func _process(delta: float) -> void:
 	for i in _press.size():
 		_press[i] = move_toward(_press[i], 0.0, delta * 6.0)
+	_space = move_toward(_space, 0.0, delta * 6.0)
 	for c in _callouts:
 		c.age += delta
 		c.rise = lerpf(c.rise, c.slot * 50.0, 1.0 - exp(-24.0 * delta))
@@ -72,20 +87,36 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	_draw_lock()
 	_draw_callouts()
-	_draw_keys()
+	_draw_tiles()
 	if guides:
 		_draw_ribbon()
 	_draw_result()
 	if _hint > 0.0:
 		var a := clampf(_hint, 0.0, 1.0)
-		_label(_text, Vector2(size.x - 64, 64), "Aim with the mouse. Cast with the keys, then press Space.", 28, Color(PAPER, a), 1)
-		_label(_text, Vector2(size.x - 64, 102), "1 to 5 play examples", 24, Color(DIM, a * 0.8), 1)
+		var y := 64.0
+		for line: String in ["Left hand: W A S D walks, Shift dashes, Q and E change target", "Right hand: the 24 words, then Space lets go", "Tab opens the spellbook, 1 to 5 play saved spells"]:
+			_label(_text, Vector2(size.x - 64, y), line, 27, Color(PAPER, a), 1)
+			y += 36.0
 	if stats != "":
-		var y := 170.0
+		var y := 190.0
 		for line in stats.split("\n"):
 			_label(_text, Vector2(size.x - 64, y), line, 22, PAPER, 1)
 			y += 27.0
+
+
+## Brass corners around the target you are locked on to.
+func _draw_lock() -> void:
+	if lock_at == Vector2.INF:
+		return
+	var r := lock_size
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p := lock_at + corner * Vector2(r * 0.62, r)
+		var arm := maxf(r * 0.22, 7.0)
+		var line := PackedVector2Array([p - Vector2(corner.x * arm, 0), p, p - Vector2(0, corner.y * arm)])
+		draw_polyline(line, Color(INK, 0.8), 6.0, true)
+		draw_polyline(line, Color("ffc766"), 2.6, true)
 
 
 func _draw_callouts() -> void:
@@ -101,63 +132,62 @@ func _draw_callouts() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_keys() -> void:
-	var tile := Vector2(136, 86)
-	var gap := 14.0
-	var total := tile.x * 6 + gap * 6 + 190.0
-	var x := (size.x - total) / 2.0
-	var y := size.y - tile.y - 34.0
-	for i in 7:
-		var space := i == 6
-		var w := 190.0 if space else tile.x
-		var drop := _press[i] * 6.0
-		var r := Rect2(x, y + drop, w, tile.y)
-		var risky := not space and guides and _would_burst(i)
-		var face := PAPER.lerp(Color.WHITE, _press[i])
+## The tiles sit on the screen the way the keys sit on the keyboard.
+func _draw_tiles() -> void:
+	var from := Vector2(size.x - 48.0 - COLUMNS * TILE.x - (COLUMNS - 1) * GAP, size.y - 44.0 - 4.0 * TILE.y - 3.0 * GAP)
+	for i in Words.COUNT:
+		var row := i / COLUMNS
+		var at := from + Vector2((i % COLUMNS) * (TILE.x + GAP) + [-21.0, -7.0, 0.0, 14.0][row] * 0.6, row * (TILE.y + GAP))
+		var word: int = book.words[i]
+		var hue := Words.COLORS[word]
+		var risky := guides and _would_burst(word)
+		var face := Color("33264a").lerp(hue, 0.10)
 		if risky:
-			face = Color("5b4566").lerp(Color("e9a58c"), _press[i])   # dim means "too soon"
-		_slab(Rect2(x, y + 8, w, tile.y), INK)
+			face = Color("251c38")
+		face = face.lerp(hue, _press[i])
+		_slab(Rect2(at + Vector2(0, 6), TILE), INK)
+		var r := Rect2(at + Vector2(0, _press[i] * 5.0), TILE)
 		_slab(r, face)
-		var name := "Release" if space else SpellSim.WORD_NAMES[i]
-		var key := "Space" if space else WORD_KEYS[i]
-		_label(_display, r.position + Vector2(w / 2.0, 41), name, 39, INK if not risky else Color(PAPER, 0.55), 0, false)
-		_label(_text, r.position + Vector2(w / 2.0, 71), key + "  " + ("lets go" if space else HINTS[i]), 23, Color(INK, 0.78) if not risky else Color(PAPER, 0.42), 0, false)
-		x += w + gap
+		draw_rect(Rect2(r.position + Vector2(9, TILE.y - 9), Vector2(TILE.x - 20, 3)), Color(hue, 0.25 if risky else 0.95))
+		var ink := Color(INK if _press[i] > 0.5 else PAPER, 0.34 if risky else 1.0)      # dim means "too soon"
+		_label(_display, r.position + Vector2(TILE.x / 2.0 + 4.0, 43), Words.NAMES[word], 29, ink, 0, false)
+		_label(_text, r.position + Vector2(9, 20), Spellbook.key_label(book.keys[i]), 21, Color(hue.lerp(Color.WHITE, 0.3), 0.4 if risky else 1.0) if _press[i] < 0.5 else INK, -1, false)
 
 
 func _would_burst(word: int) -> bool:
-	if sim == null or word == SpellSim.Word.CHILL:
-		return false
-	var next := sim.heat + SpellSim.HEAT_ADD[word]
-	if sim.chill > SpellSim.CHILL_FORGIVE and not sim.hand.is_empty():
-		next += SpellSim.HEAT_SHOCK
-	return next > SpellSim.HEAT_LIMIT
+	return sim != null and sim.casters[0].heat + sim.cost(word) > sim.casters[0].limit()
 
 
 ## Heat over time, with each word where it was said. This is the spell's score.
 func _draw_ribbon() -> void:
+	var area := Rect2(48.0, size.y - 44.0 - 156.0, 620.0, 156.0)
+	_draw_hand_line(Vector2(area.position.x, area.position.y - 16.0))
 	if record == null or record.words.is_empty():
 		return
-	var area := Rect2(size.x - 64.0 - 700.0, size.y - 290.0, 700.0, 126.0)
 	_slab(area, Color(INK, 0.80))
 	var end := record.released - record.started if record.released >= 0.0 else sim.time() - record.started
 	var span := 3.6
 	var from := maxf(0.0, end - span + 0.25)
 	var x_of := func(s: float) -> float: return area.position.x + 78.0 + (s - from) / span * (area.size.x - 104.0)
 	var low := area.end.y - 16.0
-	var high := area.position.y + 42.0
+	var high := area.position.y + 62.0
+	var top := sim.casters[0].limit() / float(SpellSim.HEAT_LIMIT) if record.released < 0.0 else 1.0
 	var y_of := func(h: float) -> float: return low - minf(h, 1.12) * (low - high)
 	draw_dashed_line(Vector2(area.position.x + 78, y_of.call(1.0)), Vector2(area.end.x - 26, y_of.call(1.0)), Color(RED, 0.9), 2.0, 9.0)
-	_label(_text, Vector2(area.position.x + 66, y_of.call(1.0) + 7), "Limit", 20, RED, 1, false)
+	_label(_text, Vector2(area.position.x + 66, y_of.call(1.0) + 7), "Limit" if top <= 1.0 else "+%d%%" % roundi((top - 1.0) * 100.0), 20, RED, 1, false)
 	_label(_text, Vector2(area.position.x + 66, low + 3), "Heat", 20, DIM, 1, false)
+	var last := -100.0
+	var step := 0
 	for w in record.words:
 		if w.at < from:
 			continue
 		var x: float = x_of.call(w.at)
-		if w.word == SpellSim.Word.CHILL:
+		if w.word == Words.Id.CHILL:
 			var x2: float = x_of.call(w.at + 0.17)
 			draw_rect(Rect2(x, high - 6.0, x2 - x, low - high + 6.0), Color(FROST, 0.24))
-		_label(_display, Vector2(x, area.position.y + 28), WORD_KEYS[w.word], 26, FROST if w.word == SpellSim.Word.CHILL else PAPER, 0, false)
+		step = 1 - step if x - last < 62.0 else 0       # neighbours take turns on two lines
+		last = x
+		_label(_text, Vector2(x, area.position.y + 24 + step * 22), Words.NAMES[w.word], 21, Words.COLORS[w.word], 0, false)
 	var line := PackedVector2Array()
 	var colors := PackedColorArray()
 	for p in record.heat_line:
@@ -169,15 +199,33 @@ func _draw_ribbon() -> void:
 		draw_circle(line[-1], 6.0, colors[-1])
 
 
+## Above the ribbon: what is in your hands, and whether you can dash.
+func _draw_hand_line(at: Vector2) -> void:
+	var c := sim.casters[0]
+	var text := ""
+	if not c.hand.is_empty():
+		text = CastRecord.name_of(c.hand)
+		var most := 0.0
+		for b in c.hand:
+			most = maxf(most, b.stress() if b.is_shell else 0.0)
+		if most > 0.55:
+			text += ", about to crack" if most > 0.8 else ", straining"
+	if text != "":
+		_label(_display, at, text, 38, PAPER, -1)
+	if dash_ready < 1.0:
+		draw_rect(Rect2(size.x / 2.0 - 50.0, size.y - 40.0, 100.0, 7.0), Color(INK, 0.8))
+		draw_rect(Rect2(size.x / 2.0 - 48.0, size.y - 38.0, 96.0 * dash_ready, 3.0), Color("cbb8ff"))
+
+
 func _draw_result() -> void:
 	if _shown <= 0.0 or _shown > 5.0:
 		return
 	var slide := 1.0 - pow(1.0 - clampf(_shown / 0.18, 0.0, 1.0), 3.0)
 	var a := slide * (1.0 - smoothstep(4.4, 5.0, _shown))
-	var at := Vector2(64.0 - 40.0 * (1.0 - slide), 112.0)
-	draw_string_outline(_display, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 92, 18, Color(INK, a))
-	draw_string(_display, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 92, Color(Color("ffb24a") if _good else Color("ff6a4d"), a))
-	_label(_text, at + Vector2(4, 46), _detail, 30, Color(PAPER, a), -1)
+	var at := Vector2(52.0 - 40.0 * (1.0 - slide), 100.0)
+	draw_string_outline(_display, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 78, 17, Color(INK, a))
+	draw_string(_display, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 78, Color(Color("ffb24a") if _good else Color("ff6a4d"), a))
+	_label(_text, at + Vector2(4, 42), _detail, 30, Color(PAPER, a), -1)
 
 
 ## A slightly uneven panel, as if cut from paper.

@@ -1,25 +1,29 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
-// Hard-edged billboard used for flames and smoke. It is eaten away by noise as
-// it ages instead of fading, which keeps the drawn look and is cheap to blend.
+// Hard-edged billboards for flames, smoke, frost and steam. They are eaten away
+// by noise as they age instead of fading, which keeps the drawn look.
+// INSTANCE_CUSTOM: x angle, y age, z which look, w seed.
 
 #include "toon_light.gdshaderinc"
 
-uniform vec3 inner : source_color = vec3(1.0, 0.86, 0.42);
-uniform vec3 outer : source_color = vec3(1.0, 0.36, 0.07);
-uniform float inner_boost = 2.1;
-uniform float outer_boost = 1.35;
-uniform float pointed = 0.8;            // 1 flame, 0 round puff
-uniform float opacity = 1.0;
-uniform float rise = 2.0;
+const int FLAME = 0;
+const int SMOKE = 1;
+
+const vec3 INNER[6] = vec3[](vec3(2.10, 1.48, 0.33), vec3(0.15, 0.10, 0.34), vec3(0.75, 1.10, 1.15), vec3(1.05, 1.05, 1.15), vec3(0.55, 1.15, 2.0), vec3(1.9, 1.35, 2.6));
+const vec3 OUTER[6] = vec3[](vec3(1.35, 0.14, 0.008), vec3(0.030, 0.018, 0.095), vec3(0.10, 0.36, 0.55), vec3(0.42, 0.44, 0.60), vec3(0.05, 0.18, 1.1), vec3(0.42, 0.12, 1.2));
+const float POINTED[6] = float[](0.8, 0.0, 0.0, 0.0, 0.35, 0.5);
+const float OPACITY[6] = float[](1.0, 0.92, 0.55, 0.62, 0.8, 0.9);
+const float RISE[6] = float[](2.0, 0.5, 0.4, 0.9, 1.2, 3.0);
 
 varying float age;
 varying float seed;
+varying flat int look;
 
 void vertex() {
 	float a = INSTANCE_CUSTOM.x;
 	age = INSTANCE_CUSTOM.y;
-	seed = float(INSTANCE_ID % 97) * 3.71;
+	look = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 5);
+	seed = INSTANCE_CUSTOM.w;
 	float size = length(MODEL_MATRIX[0].xyz);
 	mat4 m = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	mat4 spin = mat4(vec4(cos(a), -sin(a), 0, 0), vec4(sin(a), cos(a), 0, 0), vec4(0, 0, 1, 0), vec4(0, 0, 0, 1));
@@ -27,6 +31,8 @@ void vertex() {
 }
 
 void fragment() {
+	float pointed = POINTED[look];
+	float rise = RISE[look];
 	vec2 p = UV * 2.0 - 1.0;
 	p.y = -p.y;
 	float top = clamp(p.y * 0.5 + 0.5, 0.0, 1.0);
@@ -39,6 +45,11 @@ void fragment() {
 	float aa = fwidth(shape) + 0.02;
 	float mask = smoothstep(0.12, 0.12 + aa, shape);
 	float core = smoothstep(0.42, 0.42 + aa, shape - age * 0.25);
-	ALBEDO = mix(outer * outer_boost, inner * inner_boost, core) * COLOR.rgb;
-	ALPHA = mask * opacity * COLOR.a;
+	vec3 c = mix(OUTER[look], INNER[look], core) * COLOR.rgb;
+	if (look == SMOKE) {
+		vec3 lit = mix(vec3(3.4, 1.5, 0.75), vec3(1.25, 0.85, 0.95), smoothstep(0.0, 0.22, age));
+		c *= mix(lit, vec3(0.75, 0.8, 1.05), smoothstep(0.22, 1.0, age));
+	}
+	ALBEDO = c;
+	ALPHA = mask * OPACITY[look] * COLOR.a;
 }

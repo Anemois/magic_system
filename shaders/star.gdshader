@@ -6,6 +6,7 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabl
 
 instance uniform float progress = 0.0;
 instance uniform float seed = 0.0;
+instance uniform vec4 tint : source_color = vec4(1.0, 0.50, 0.10, 1.0);
 
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
@@ -21,5 +22,5 @@ void fragment() {
 	float outer = step(r, reach);
 	float inner = step(r, reach * 0.62);
 	float hole = step(progress * 0.75 - 0.2, r);
-	ALBEDO = (vec3(1.0, 0.50, 0.10) * outer * 2.2 + vec3(1.0, 0.92, 0.66) * inner * 4.0) * hole;
+	ALBEDO = (tint.rgb * outer * 2.2 + mix(tint.rgb, vec3(1.0, 0.95, 0.85), 0.8) * inner * 4.0) * hole;
 }

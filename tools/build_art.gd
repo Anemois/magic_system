@@ -17,6 +17,8 @@ const ROBE := Color("74568c")
 const ROBE_LIGHT := Color("ead9ba")
 const GLOVE := Color("efe2cf")
 
+const GALLERY_MARK := 5.4
+
 var toon: ShaderMaterial
 var cloth: ShaderMaterial
 var rng := RandomNumberGenerator.new()
@@ -49,36 +51,66 @@ func _save(b: MeshBaker, file: String, material: Material) -> void:
 	ResourceSaver.save(b.commit(material), OUT + file + ".res", ResourceSaver.FLAG_COMPRESS)
 
 
+## The hall is saved in slices along its length, so the camera and the spell
+## lights only draw the slices they reach.
 func _hall() -> void:
+	var slices: Array[MeshBaker] = []
+	for i in HallPlan.SLICES:
+		slices.append(MeshBaker.new())
+	var at := func(z: float) -> MeshBaker: return slices[HallPlan.slice_of(z)]
 	var b := MeshBaker.new()
+	var w := HallPlan.HALF_WIDE
+	var l := HallPlan.HALF_LONG
+	var h := HallPlan.HIGH
 	# Side walls and ceiling also keep the moonlight inside the window's shape.
 	for side: float in [-1.0, 1.0]:
-		b.box(Vector3(side * 6.6, 5, -5), Vector3(1.0, 11, 30), STONE_DARK)
-	b.box(Vector3(0, 11.2, -5), Vector3(15, 1.0, 30), Color("211c42"))
-	b.box(Vector3(0, 5, 10.2), Vector3(15, 12, 0.4), STONE_DARK)
-	_end_wall(b)
+		b.box(Vector3(side * (w + 0.5), h / 2.0, 0), Vector3(1.0, h + 1.0, l * 2.0 + 2.0), STONE_DARK)
+		_gallery(b, side)
+	b.box(Vector3(0, h + 0.6, 0), Vector3(w * 2.0 + 2.0, 1.0, l * 2.0 + 2.0), Color("211c42"))
+	_window_wall(slices[0])
+	_door_wall(slices[-1])
 
+	var rows := HallPlan.column_rows()
+	for z in rows:
+		_arch(at.call(z), z)
 	for side: float in [-1.0, 1.0]:
-		for k in 7:
-			_column(b, Vector3(side * 4.75, 0, 5.0 - k * 4.0))
-		for k in 6:
-			_shelf(b, side, 3.0 - k * 4.0)
-	for k in 7:
-		_arch(b, 5.0 - k * 4.0)
+		for z in rows:
+			_column(at.call(z), Vector3(side * HallPlan.COLUMN_X, 0, z))
+			_aisle_arch(at.call(z), side, z)
+			_gallery_brace(at.call(z), side, z)
+		for k in rows.size() - 1:
+			var middle := rows[k] + HallPlan.BAY / 2.0
+			_shelf(at.call(middle), side, middle, 0.0)
+			_shelf(at.call(middle), side, middle, HallPlan.GALLERY_Y + 0.15)
+			_side_arch(at.call(middle), side, middle)
+	for z in range(-23, 24):
+		for side: float in [-1.0, 1.0]:
+			for part: float in [0.0, 0.5]:
+				at.call(z + part).cylinder(Vector3(side * HallPlan.GALLERY_EDGE, HallPlan.GALLERY_Y + 0.6, z + part), 0.028, 0.028, 0.95, 5, BRASS.darkened(0.15))
 
-	_ladder(b, Vector3(-5.05, 0, -4.2), 1.0)
-	_ladder(b, Vector3(5.05, 0, -8.6), -1.0)
-	for spot: Vector3 in [Vector3(-3.9, 0, -1.4), Vector3(4.0, 0, -4.9), Vector3(-4.0, 0, -9.6), Vector3(3.7, 0, -12.4), Vector3(3.9, 0, 0.6), Vector3(-3.7, 0, -14.9)]:
-		_book_pile(b, spot)
-	for spot: Vector3 in [Vector3(-3.1, 6.1, -3), Vector3(3.1, 6.1, -7), Vector3(-3.1, 6.1, -11), Vector3(3.1, 6.1, -15)]:
-		_lantern(b, spot)
-	_save(b, "hall", toon)
+	for spot: Vector4 in [Vector4(-11.75, 0, 1.4, 1.0), Vector4(11.75, 0, -7.2, -1.0), Vector4(-11.75, 0, -16.8, 1.0), Vector4(11.75, 0, 10.8, -1.0)]:
+		_ladder(at.call(spot.z), Vector3(spot.x, spot.y, spot.z), spot.w)
+	for t in HallPlan.TABLES:
+		_table(at.call(t.y), Vector3(t.x, 0, t.y))
+	for z in rows:
+		_book_pile(at.call(z), Vector3(-HallPlan.COLUMN_X - 0.75, 0, z + rng.randf_range(-0.3, 0.3)))
+		if rng.randf() < 0.75:
+			_book_pile(at.call(z), Vector3(HallPlan.COLUMN_X + 0.8, 0, z + rng.randf_range(-0.3, 0.3)))
+	for spot in HallPlan.LANTERNS:
+		_lantern(at.call(spot.z), spot, 7.4)
+	for spot in HallPlan.AISLE_LAMPS:
+		_lantern(at.call(spot.z), spot, HallPlan.GALLERY_Y - spot.y - 0.2)
+	_save(b, "hall_walls", toon)
+	for i in slices.size():
+		_save(slices[i], "hall_%d" % (i + 1), toon)
+	_orrery()
 
 
-func _end_wall(b: MeshBaker) -> void:
-	var z := -18.8
-	var center := Vector2(0, 6.0)
-	var radius := 3.1
+## The far wall is a flat sheet with a round hole for the rose window.
+func _window_wall(b: MeshBaker) -> void:
+	var z := -HallPlan.HALF_LONG
+	var center := Vector2(0, 9.6)
+	var radius := 4.7
 	var segments := 64
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
@@ -87,7 +119,7 @@ func _end_wall(b: MeshBaker) -> void:
 	var idx := PackedInt32Array()
 	for s in segments + 1:
 		var dir := Vector2.from_angle(TAU * s / segments)
-		var reach := minf(7.5 / maxf(absf(dir.x), 0.0001), (6.5 if dir.y < 0.0 else 5.5) / maxf(absf(dir.y), 0.0001))
+		var reach := minf(14.0 / maxf(absf(dir.x), 0.0001), (10.0 if dir.y < 0.0 else 8.5) / maxf(absf(dir.y), 0.0001))
 		var inner := center + dir * radius
 		var outer := center + dir * reach
 		v.append(Vector3(inner.x, inner.y, z))
@@ -100,54 +132,202 @@ func _end_wall(b: MeshBaker) -> void:
 	a[Mesh.ARRAY_INDEX] = idx
 	b.add_arrays(a, Transform3D.IDENTITY, STONE_DARK)
 	var flat := Basis(Vector3.RIGHT, PI / 2.0)
-	var c := Vector3(0, 6.0, z)
-	b.ring(c, 2.95, 3.4, STONE_LIGHT, flat, 0.0, 72)
-	b.ring(c, 1.98, 2.10, STONE, flat, 0.0, 60)
-	b.ring(c, 0.86, 1.00, STONE, flat, 0.0, 40)
+	var c := Vector3(0, 9.6, z)
+	var k15 := radius / 3.1
+	b.ring(c, 2.95 * k15, 3.4 * k15, STONE_LIGHT, flat, 0.0, 72)
+	b.ring(c, 1.98 * k15, 2.10 * k15, STONE, flat, 0.0, 60)
+	b.ring(c, 0.86 * k15, 1.00 * k15, STONE, flat, 0.0, 40)
 	for k in 12:
 		var turn := Basis(Vector3.BACK, TAU * k / 12.0)
-		b.box(c + turn * Vector3(0, 1.97, 0), Vector3(0.10, 2.1, 0.16), STONE, turn)
+		b.box(c + turn * Vector3(0, 1.97 * k15, 0), Vector3(0.14, 2.1 * k15, 0.2), STONE, turn)
 		var bud := Basis(Vector3.BACK, TAU * (k + 0.5) / 12.0)
-		b.ring(c + bud * Vector3(0, 2.5, 0), 0.27, 0.36, STONE, flat, 0.0, 20)
+		b.ring(c + bud * Vector3(0, 2.5 * k15, 0), 0.27 * k15, 0.36 * k15, STONE, flat, 0.0, 20)
+	# A raised step and a low shelf of books below the window
+	b.box(Vector3(0, 0.12, z + 1.0), Vector3(15.0, 0.24, 2.0), STONE)
+	b.box(Vector3(0, 0.12, z + 2.05), Vector3(15.0, 0.18, 0.14), BRASS)
+	for x: float in [-5.6, -2.8, 0.0, 2.8, 5.6]:
+		b.box(Vector3(x, 1.1, z + 0.45), Vector3(2.5, 1.9, 0.6), WOOD_DARK)
+		for row in 2:
+			b.box(Vector3(x, 0.75 + row * 0.8, z + 0.62), Vector3(2.3, 0.62, 0.35), Color("22122a"))
+			var at := x - 1.05
+			while at < x + 1.0:
+				var wide := rng.randf_range(0.07, 0.15)
+				var tall := rng.randf_range(0.42, 0.56)
+				b.box(Vector3(at + wide / 2.0, 0.46 + row * 0.8 + tall / 2.0, z + 0.68), Vector3(wide * 0.92, tall, 0.34), _book_color())
+				at += wide
+		b.box(Vector3(x, 2.12, z + 0.45), Vector3(2.65, 0.14, 0.75), WOOD)
+
+
+## Behind the player: tall doors under a brass arch.
+func _door_wall(b: MeshBaker) -> void:
+	var z := HallPlan.HALF_LONG
+	b.box(Vector3(0, 8.5, z + 0.5), Vector3(28, 18.5, 1.0), STONE_DARK)
+	var flat := Basis(Vector3.RIGHT, PI / 2.0)
+	for side: float in [-1.0, 1.0]:
+		b.box(Vector3(side * 1.32, 2.6, z - 0.08), Vector3(2.5, 5.2, 0.22), WOOD)
+		for x: float in [0.35, 1.32, 2.28]:
+			b.box(Vector3(side * x, 2.6, z - 0.2), Vector3(0.12, 5.2, 0.08), WOOD_DARK)
+		for y: float in [0.7, 2.6, 4.5]:
+			b.box(Vector3(side * 1.32, y, z - 0.24), Vector3(2.4, 0.16, 0.06), BRASS)
+		b.ring(Vector3(side * 0.42, 2.3, z - 0.32), 0.13, 0.19, BRASS, flat, 0.0, 20)
+		b.box(Vector3(side * 2.95, 2.9, z - 0.2), Vector3(0.6, 5.8, 0.6), STONE_LIGHT)
+		b.box(Vector3(side * 2.95, 5.95, z - 0.22), Vector3(0.8, 0.25, 0.8), BRASS)
+		for k in 2:
+			_shelf_flat(b, Vector3(side * (5.2 + k * 3.4), 0, z - 0.3))
+	b.cylinder(Vector3(0, 5.2, z - 0.05), 2.58, 2.58, 0.2, 40, WOOD_DARK, flat)
+	b.ring(Vector3(0, 5.2, z - 0.2), 2.5, 3.0, STONE_LIGHT, flat, 0.0, 56)
+	b.ring(Vector3(0, 5.2, z - 0.35), 1.2, 1.3, BRASS, flat, 0.0, 40)
+	b.ball(Vector3(0, 5.2 + 1.25, z - 0.4), 0.2, Color("ffe9b8"), Vector3.ONE, 0.6)
+	# A clock that has stopped
+	var c := Vector3(0, 11.6, z - 0.1)
+	b.cylinder(c, 1.7, 1.7, 0.2, 48, Color("e8dcc0"), flat)
+	b.ring(c + Vector3(0, 0, -0.1), 1.6, 1.95, BRASS, flat, 0.0, 56)
+	for k in 12:
+		var turn := Basis(Vector3.BACK, TAU * k / 12.0)
+		b.box(c + turn * Vector3(0, 1.36, 0) + Vector3(0, 0, -0.14), Vector3(0.08, 0.26, 0.05), Color("33203a"), turn)
+	b.box(c + Basis(Vector3.BACK, 0.9) * Vector3(0, 0.4, 0) + Vector3(0, 0, -0.16), Vector3(0.11, 0.9, 0.04), Color("33203a"), Basis(Vector3.BACK, 0.9))
+	b.box(c + Basis(Vector3.BACK, -0.35) * Vector3(0, 0.55, 0) + Vector3(0, 0, -0.18), Vector3(0.07, 1.2, 0.04), Color("33203a"), Basis(Vector3.BACK, -0.35))
 
 
 func _column(b: MeshBaker, at: Vector3) -> void:
-	b.box(at + Vector3(0, 0.18, 0), Vector3(1.0, 0.36, 1.0), STONE_LIGHT)
-	b.cylinder(at + Vector3(0, 0.5, 0), 0.46, 0.38, 0.28, 12, STONE)
-	b.cylinder(at + Vector3(0, 3.4, 0), 0.34, 0.30, 5.6, 12, STONE)
-	b.ring(at + Vector3(0, 1.5, 0), 0.31, 0.41, BRASS, Basis.IDENTITY, 0.0, 24)
-	b.ring(at + Vector3(0, 5.4, 0), 0.28, 0.38, BRASS, Basis.IDENTITY, 0.0, 24)
-	b.cylinder(at + Vector3(0, 6.4, 0), 0.30, 0.56, 0.5, 12, STONE_LIGHT)
-	b.box(at + Vector3(0, 6.75, 0), Vector3(1.1, 0.22, 1.1), STONE_LIGHT)
+	var high := HallPlan.COLUMN_HIGH
+	b.box(at + Vector3(0, 0.2, 0), Vector3(1.25, 0.4, 1.25), STONE_LIGHT)
+	b.cylinder(at + Vector3(0, 0.58, 0), 0.58, 0.46, 0.36, 14, STONE)
+	b.cylinder(at + Vector3(0, high / 2.0, 0), 0.42, 0.36, high - 1.2, 14, STONE)
+	for y: float in [1.7, GALLERY_MARK, high - 1.0]:
+		b.ring(at + Vector3(0, y, 0), 0.36, 0.49, BRASS, Basis.IDENTITY, 0.0, 26)
+	b.cylinder(at + Vector3(0, high - 0.4, 0), 0.36, 0.68, 0.6, 14, STONE_LIGHT)
+	b.box(at + Vector3(0, high, 0), Vector3(1.35, 0.26, 1.35), STONE_LIGHT)
 
 
+## Ribs over the middle of the hall.
 func _arch(b: MeshBaker, z: float) -> void:
+	var top := HallPlan.HIGH - 0.6
 	for side: float in [-1.0, 1.0]:
 		var pts := PackedVector3Array()
-		for k in 13:
-			var a := k / 12.0 * PI * 0.40
-			pts.append(Vector3(side * (4.75 - 7.0 * (1.0 - cos(a))), 6.8 + 7.0 * sin(a) * 0.58, z))
-		b.tube(pts, 0.26, STONE, 8)
-	b.ball(Vector3(0, 10.7, z), 0.4, BRASS)
+		for k in 15:
+			var a := k / 14.0 * PI * 0.5
+			pts.append(Vector3(side * HallPlan.COLUMN_X * cos(a), HallPlan.COLUMN_HIGH + (top - HallPlan.COLUMN_HIGH) * pow(sin(a), 0.82), z))
+		b.tube(pts, 0.30, STONE, 8)
+	b.ball(Vector3(0, top, z), 0.5, BRASS)
 
 
-func _shelf(b: MeshBaker, side: float, z: float) -> void:
-	var x := side * 5.82
-	for edge: float in [-1.0, 1.0]:
-		b.box(Vector3(x, 2.9, z + edge * 1.62), Vector3(0.62, 5.8, 0.12), WOOD_DARK)
-	b.box(Vector3(side * 6.06, 2.9, z), Vector3(0.1, 5.8, 3.2), Color("22122a"))
+## A small arch from each column to the wall.
+func _aisle_arch(b: MeshBaker, side: float, z: float) -> void:
+	var pts := PackedVector3Array()
+	for k in 11:
+		var a := k / 10.0 * PI
+		pts.append(Vector3(side * (10.5 - cos(a) * 2.5), HallPlan.COLUMN_HIGH + sin(a) * 1.7, z))
+	b.tube(pts, 0.2, STONE, 8)
+
+
+## Pointed arches between columns, along the hall.
+func _side_arch(b: MeshBaker, side: float, z: float) -> void:
+	var pts := PackedVector3Array()
+	for k in 17:
+		var t := k / 16.0 * 2.0 - 1.0
+		pts.append(Vector3(side * HallPlan.COLUMN_X, HallPlan.COLUMN_HIGH + 0.1 + (1.0 - pow(absf(t), 1.7)) * 2.3, z + t * HallPlan.BAY / 2.0))
+	b.tube(pts, 0.22, STONE, 8)
+
+
+func _shelf(b: MeshBaker, side: float, z: float, y: float) -> void:
+	var x := side * 12.62
+	var long := HallPlan.BAY - 0.7
+	for edge: float in [-1.0, 0.0, 1.0]:
+		b.box(Vector3(x, y + 2.9, z + edge * long / 2.0), Vector3(0.62, 5.8, 0.14), WOOD_DARK)
+	b.box(Vector3(side * 12.86, y + 2.9, z), Vector3(0.1, 5.8, long), Color("22122a"))
 	for row in 9:
-		b.box(Vector3(x, 0.12 + row * 0.7, z), Vector3(0.6, 0.08, 3.2), WOOD)
-	b.box(Vector3(x, 5.95, z), Vector3(0.8, 0.22, 3.5), WOOD)
-	b.box(Vector3(x - side * 0.36, 5.95, z), Vector3(0.05, 0.12, 3.3), BRASS)
+		b.box(Vector3(x, y + 0.12 + row * 0.7, z), Vector3(0.6, 0.08, long), WOOD)
+	b.box(Vector3(x, y + 5.95, z), Vector3(0.8, 0.22, long + 0.3), WOOD)
+	b.box(Vector3(x - side * 0.36, y + 5.95, z), Vector3(0.05, 0.12, long + 0.1), BRASS)
+
+
+## Shelves against the door wall
+func _shelf_flat(b: MeshBaker, at: Vector3) -> void:
+	b.box(at + Vector3(0, 2.4, 0.1), Vector3(3.1, 4.8, 0.4), WOOD_DARK)
+	for row in 6:
+		b.box(at + Vector3(0, 0.12 + row * 0.78, -0.12), Vector3(2.95, 0.08, 0.5), WOOD)
+		if row == 5:
+			continue
+		var x := -1.4
+		while x < 1.32:
+			var wide := rng.randf_range(0.07, 0.16)
+			var tall := rng.randf_range(0.42, 0.62)
+			b.box(at + Vector3(x + wide / 2.0, 0.16 + row * 0.78 + tall / 2.0, -0.14), Vector3(wide * 0.92, tall, 0.36), _book_color())
+			x += wide
+	b.box(at + Vector3(0, 4.85, -0.05), Vector3(3.3, 0.2, 0.7), WOOD)
+
+
+## The upper walkway with its brass rail.
+func _gallery(b: MeshBaker, side: float) -> void:
+	var y := HallPlan.GALLERY_Y
+	var edge := side * HallPlan.GALLERY_EDGE
+	var long := HallPlan.HALF_LONG * 2.0
+	b.box(Vector3(side * (HallPlan.GALLERY_EDGE + 1.2), y, 0), Vector3(2.4, 0.24, long), WOOD)
+	b.box(Vector3(edge, y, 0), Vector3(0.12, 0.36, long), WOOD_DARK)
+	b.box(Vector3(edge - side * 0.07, y, 0), Vector3(0.04, 0.12, long), BRASS)
+	b.box(Vector3(edge, y + 1.05, 0), Vector3(0.10, 0.07, long), BRASS)
+	b.box(Vector3(edge, y + 0.30, 0), Vector3(0.06, 0.05, long), BRASS.darkened(0.2))
+
+
+func _gallery_brace(b: MeshBaker, side: float, z: float) -> void:
+	b.box(Vector3(side * 11.35, HallPlan.GALLERY_Y - 0.72, z), Vector3(0.16, 1.9, 0.18), WOOD_DARK, Basis(Vector3.BACK, side * 0.75))
+	b.ball(Vector3(side * HallPlan.GALLERY_EDGE, HallPlan.GALLERY_Y + 1.16, z), 0.11, BRASS)
+
+
+func _table(b: MeshBaker, at: Vector3) -> void:
+	b.box(at + Vector3(0, 0.78, 0), Vector3(1.15, 0.09, 2.3), WOOD.lightened(0.08))
+	b.box(at + Vector3(0, 0.72, 0), Vector3(1.0, 0.06, 2.1), WOOD_DARK)
+	for x: float in [-0.45, 0.45]:
+		for z: float in [-0.98, 0.98]:
+			b.cylinder(at + Vector3(x, 0.36, z), 0.045, 0.07, 0.72, 8, WOOD_DARK)
+	# An open book, a pile and a candle
+	for side: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.UP, 0.3) * Basis(Vector3.BACK, side * 0.16)
+		b.box(at + Vector3(0.1, 0.86, -0.35) + turn * Vector3(side * 0.16, 0, 0), Vector3(0.31, 0.035, 0.42), Color("f3e3bd"), turn)
+	var y := 0.825
+	for k in 4:
+		var thick := rng.randf_range(0.05, 0.1)
+		b.box(at + Vector3(-0.15, y + thick / 2.0, 0.55), Vector3(0.38, thick, 0.5), _book_color(), Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)))
+		y += thick
+	b.cylinder(at + Vector3(0.35, 0.92, 0.2), 0.035, 0.035, 0.2, 8, Color("f0e4c8"))
+	b.ball(at + Vector3(0.35, 1.07, 0.2), 0.035, Color("ffc35a"), Vector3(0.8, 1.7, 0.8), 1.0)
+	b.box(at + Vector3(0, 0.40, 1.65), Vector3(0.62, 0.08, 0.5), WOOD)
+	b.box(at + Vector3(0, 0.20, 1.65), Vector3(0.5, 0.36, 0.4), WOOD_DARK)
+
+
+## Brass rings turning above the middle of the hall. Each ring is its own mesh.
+func _orrery() -> void:
+	var sizes: Array[float] = [3.0, 2.25, 1.5]
+	var worlds: Array[Color] = [Color("4f8fc0"), Color("c9664a"), Color("d8b45c")]
+	for i in 3:
+		var b := MeshBaker.new()
+		var r := sizes[i]
+		b.ring(Vector3.ZERO, r - 0.05, r + 0.05, BRASS, Basis.IDENTITY, 0.0, 72)
+		b.ring(Vector3.ZERO, r - 0.18, r - 0.14, BRASS.darkened(0.2), Basis.IDENTITY, 0.0, 72)
+		for k in 36:
+			var a := TAU * k / 36.0
+			b.box(Vector3(cos(a), 0, sin(a)) * (r - 0.1), Vector3(0.12, 0.03, 0.03), BRASS.lightened(0.1), Basis(Vector3.UP, -a))
+		b.ball(Vector3(r, 0, 0), 0.32 - i * 0.05, worlds[i])
+		b.ring(Vector3(r, 0, 0), 0.40 - i * 0.05, 0.47 - i * 0.05, BRASS, Basis(Vector3.RIGHT, 0.5), 0.0, 28)
+		b.ball(Vector3(-r, 0, 0), 0.10, BRASS)
+		if i == 2:
+			b.ball(Vector3.ZERO, 0.55, Color("ffd68a"), Vector3.ONE, 0.75)
+			for k in 12:
+				var way := Basis(Vector3.UP, TAU * k / 12.0) * Basis(Vector3.BACK, 0.5 if k % 2 == 0 else -0.5)
+				b.cylinder(way * Vector3(0.72, 0, 0), 0.07, 0.0, 0.36, 5, BRASS, way * Basis(Vector3.BACK, -PI / 2.0))
+		_save(b, "orrery_%d" % (i + 1), toon)
+	var rod := MeshBaker.new()
+	rod.cylinder(Vector3(0, 2.6, 0), 0.045, 0.045, 4.2, 8, BRASS.darkened(0.2))
+	_save(rod, "orrery_rod", toon)
 
 
 func _ladder(b: MeshBaker, at: Vector3, lean: float) -> void:
-	var turn := Basis(Vector3.BACK, 0.14 * lean)
+	var turn := Basis(Vector3.BACK, 0.10 * lean)
 	for edge: float in [-0.28, 0.28]:
-		b.box(at + turn * Vector3(0, 2.4, edge), Vector3(0.09, 4.9, 0.07), BRASS.darkened(0.25), turn)
-	for k in 11:
-		b.box(at + turn * Vector3(0, 0.35 + k * 0.42, 0), Vector3(0.07, 0.06, 0.56), WOOD.lightened(0.12), turn)
+		b.box(at + turn * Vector3(0, 2.7, edge), Vector3(0.09, 5.5, 0.07), BRASS.darkened(0.25), turn)
+	for k in 12:
+		b.box(at + turn * Vector3(0, 0.35 + k * 0.43, 0), Vector3(0.07, 0.06, 0.56), WOOD.lightened(0.12), turn)
 
 
 func _book_color() -> Color:
@@ -168,8 +348,8 @@ func _book_pile(b: MeshBaker, at: Vector3) -> void:
 		y += thick
 
 
-func _lantern(b: MeshBaker, at: Vector3) -> void:
-	b.box(at + Vector3(0, 2.2, 0), Vector3(0.03, 3.8, 0.03), BRASS.darkened(0.4))
+func _lantern(b: MeshBaker, at: Vector3, chain: float) -> void:
+	b.box(at + Vector3(0, chain / 2.0 + 0.4, 0), Vector3(0.03, chain, 0.03), BRASS.darkened(0.4))
 	b.cylinder(at + Vector3(0, 0.36, 0), 0.30, 0.04, 0.24, 6, BRASS)
 	b.cylinder(at + Vector3(0, -0.32, 0), 0.10, 0.24, 0.14, 6, BRASS)
 	b.cylinder(at, 0.15, 0.19, 0.46, 6, Color("ffb45a"), Basis.IDENTITY, 0.9)
@@ -181,18 +361,18 @@ func _lantern(b: MeshBaker, at: Vector3) -> void:
 func _banners() -> void:
 	var b := MeshBaker.new()
 	for side: float in [-1.0, 1.0]:
-		for k in 5:
-			var z := 1.0 - k * 4.0
+		for k in 7:
+			var z := HallPlan.column_rows()[k] + HallPlan.BAY / 2.0
 			var hue := CLOTH if (k + (0 if side < 0 else 1)) % 2 == 0 else Color("1f6470")
-			var x := side * 4.05
+			var x := side * (HallPlan.COLUMN_X - 0.1)
 			var left := PackedVector3Array()
 			var right := PackedVector3Array()
 			var free := PackedFloat32Array()
 			var colors: Array[Color] = []
 			for s in 15:
 				var t := s / 14.0
-				var y := 6.4 - t * 3.0
-				var half := 0.48 * (1.0 if t < 0.8 else 1.0 - (t - 0.8) * 4.6)
+				var y := 11.4 - t * 4.4
+				var half := 0.72 * (1.0 if t < 0.8 else 1.0 - (t - 0.8) * 4.6)
 				left.append(Vector3(x, y, z - half))
 				right.append(Vector3(x, y, z + half))
 				free.append(t)

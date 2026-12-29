@@ -31,8 +31,14 @@ void fragment() {
 	float aa = fwidth(edge) + 0.004;
 	c = mix(seam, c, smoothstep(0.012, 0.012 + aa, edge));
 
-	// Brass lines run down the hall.
-	float line = abs(abs(world_pos.x) - 4.05);
+	// Brass lines run down the hall and circle its middle.
+	float round_floor = length(world_pos.xz);
+	float line = min(abs(abs(world_pos.x) - 6.9), min(abs(round_floor - 5.2), abs(round_floor - 4.7)));
+	// A twelve-pointed star is set into the middle of the hall.
+	float a = atan(world_pos.z, world_pos.x) / TAU * 12.0;
+	float spike = 4.7 * (1.0 - abs(fract(a) - 0.5) * 1.5);
+	float star = 1.0 - smoothstep(spike, spike + 0.05, round_floor);
+	c = mix(c, mix(stone_b, inlay, 0.35) * (mod(floor(a), 2.0) < 1.0 ? 0.75 : 1.05), star * 0.8);
 	float brass = 1.0 - smoothstep(0.045, 0.045 + fwidth(line) + 0.002, line);
 	c = mix(c, inlay, brass);
 

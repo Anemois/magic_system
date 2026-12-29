@@ -1,81 +1,90 @@
 [gd_scene format=4]
 
-[ext_resource type="ArrayMesh" path="res://game/art/hall.res" id="1_duxqt"]
-[ext_resource type="Material" path="res://game/art/floor_material.tres" id="2_nqids"]
-[ext_resource type="ArrayMesh" path="res://game/art/banners.res" id="3_dw83l"]
-[ext_resource type="Script" path="res://game/bookshelves.gd" id="4_xdhtw"]
-[ext_resource type="Material" path="res://game/art/toon_material.tres" id="5_wucge"]
-[ext_resource type="Shader" path="res://shaders/window.gdshader" id="6_0bb8v"]
-[ext_resource type="Shader" path="res://shaders/light_shaft.gdshader" id="7_i0k6o"]
+[ext_resource type="Script" path="res://game/hall.gd" id="1_sckpd"]
+[ext_resource type="ArrayMesh" path="res://game/art/hall_walls.res" id="2_ixyut"]
+[ext_resource type="ArrayMesh" path="res://game/art/hall_1.res" id="3_30313"]
+[ext_resource type="ArrayMesh" path="res://game/art/hall_2.res" id="4_hn0wa"]
+[ext_resource type="ArrayMesh" path="res://game/art/hall_3.res" id="5_wf0wm"]
+[ext_resource type="ArrayMesh" path="res://game/art/hall_4.res" id="6_0nq6c"]
+[ext_resource type="Material" path="res://game/art/floor_material.tres" id="7_h24y0"]
+[ext_resource type="ArrayMesh" path="res://game/art/banners.res" id="8_6ffxb"]
+[ext_resource type="ArrayMesh" path="res://game/art/orrery_rod.res" id="9_w61jv"]
+[ext_resource type="ArrayMesh" path="res://game/art/orrery_1.res" id="10_cmj7k"]
+[ext_resource type="ArrayMesh" path="res://game/art/orrery_2.res" id="11_bo4up"]
+[ext_resource type="ArrayMesh" path="res://game/art/orrery_3.res" id="12_f4j2t"]
+[ext_resource type="Script" path="res://game/bookshelves.gd" id="13_2806k"]
+[ext_resource type="Material" path="res://game/art/toon_material.tres" id="14_12p4x"]
+[ext_resource type="Shader" path="res://shaders/window.gdshader" id="15_5tkhw"]
+[ext_resource type="Shader" path="res://shaders/light_shaft.gdshader" id="16_gywyh"]
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_sl8l7"]
-size = Vector2(14, 31)
+[sub_resource type="PlaneMesh" id="PlaneMesh_dwwjw"]
+size = Vector2(27, 49)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_mwv5j"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6vshe"]
 render_priority = 0
-shader = ExtResource("6_0bb8v")
+shader = ExtResource("15_5tkhw")
 shader_parameter/brightness = null
 
-[sub_resource type="QuadMesh" id="QuadMesh_sckpd"]
-size = Vector2(6.4, 6.4)
+[sub_resource type="QuadMesh" id="QuadMesh_wj5bh"]
+size = Vector2(9.7, 9.7)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ixyut"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_id8ct"]
 render_priority = 0
-shader = ExtResource("7_i0k6o")
+shader = ExtResource("16_gywyh")
 shader_parameter/tint = null
 shader_parameter/strength = 0.061000000000000006
 shader_parameter/seed = 0.3
 
-[sub_resource type="QuadMesh" id="QuadMesh_30313"]
-size = Vector2(1.5, 13.5)
+[sub_resource type="QuadMesh" id="QuadMesh_ylkt0"]
+size = Vector2(2.2, 21)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_hn0wa"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_s204a"]
 render_priority = 0
-shader = ExtResource("7_i0k6o")
+shader = ExtResource("16_gywyh")
 shader_parameter/tint = null
 shader_parameter/strength = 0.07300000000000001
 shader_parameter/seed = 2.0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_wf0wm"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_b6di0"]
 render_priority = 0
-shader = ExtResource("7_i0k6o")
+shader = ExtResource("16_gywyh")
 shader_parameter/tint = null
 shader_parameter/strength = 0.085
 shader_parameter/seed = 3.6999999999999997
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_0nq6c"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_47oys"]
 render_priority = 0
-shader = ExtResource("7_i0k6o")
+shader = ExtResource("16_gywyh")
 shader_parameter/tint = null
 shader_parameter/strength = 0.07300000000000001
 shader_parameter/seed = 5.3999999999999995
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_h24y0"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ftsq0"]
 render_priority = 0
-shader = ExtResource("7_i0k6o")
+shader = ExtResource("16_gywyh")
 shader_parameter/tint = null
 shader_parameter/strength = 0.061000000000000006
 shader_parameter/seed = 7.1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6ffxb"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f7kol"]
 transparency = 1
 cull_mode = 2
 shading_mode = 0
 vertex_color_use_as_albedo = true
 albedo_color = Color(0.558, 0.70199996, 0.9, 1)
 
-[sub_resource type="Curve" id="Curve_w61jv"]
+[sub_resource type="Curve" id="Curve_cedwm"]
 _limits = [0.0, 2.0, 0.0, 1.0]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(0.7, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 4
 
-[sub_resource type="CurveTexture" id="CurveTexture_cmj7k"]
+[sub_resource type="CurveTexture" id="CurveTexture_id1kx"]
 width = 64
-curve = SubResource("Curve_w61jv")
+curve = SubResource("Curve_cedwm")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_bo4up"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_qrkmk"]
 emission_shape = 3
-emission_box_extents = Vector3(4.2, 3, 9)
+emission_box_extents = Vector3(7, 4, 17)
 direction = Vector3(0, 1, 0)
 spread = 180.0
 initial_velocity_min = 0.02
@@ -83,13 +92,13 @@ initial_velocity_max = 0.1
 gravity = Vector3(0, 0, 0)
 scale_min = 0.5
 scale_max = 1.4
-scale_curve = SubResource("CurveTexture_cmj7k")
+scale_curve = SubResource("CurveTexture_id1kx")
 turbulence_enabled = true
 turbulence_noise_strength = 0.35
 turbulence_influence_min = 0.02
 turbulence_influence_max = 0.05
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_f4j2t"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_yjoec"]
 _surfaces = [{
 "aabb": AABB(-0.013, -0.0169, 0, 0.026, 0.026, 1e-05),
 "format": 34359742471,
@@ -101,12 +110,12 @@ _surfaces = [{
 "vertex_data": PackedByteArray("AAAAACsYFTwAAAAA9P1UPAAAAAAAAAAAAAAAAN5xirwAAAAA9P1UvAAAAAAAAAAA/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AIA=")
 }]
 
-[sub_resource type="Environment" id="Environment_2806k"]
+[sub_resource type="Environment" id="Environment_gf1b3"]
 background_mode = 1
 background_color = Color(0.03, 0.03, 0.09, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.2, 0.2, 0.45, 1)
-ambient_light_energy = 0.35
+ambient_light_energy = 0.5
 tonemap_mode = 2
 tonemap_exposure = 1.1
 tonemap_white = 5.0
@@ -121,125 +130,205 @@ glow_blend_mode = 0
 glow_hdr_threshold = 1.15
 fog_enabled = true
 fog_light_color = Color(0.13, 0.14, 0.36, 1)
-fog_density = 0.016
+fog_density = 0.0115
 fog_sky_affect = 0.0
 adjustment_enabled = true
 adjustment_contrast = 1.04
 adjustment_saturation = 1.08
 
-[node name="Hall" type="Node3D" unique_id=485849914]
+[node name="Hall" type="Node3D" unique_id=951171815]
+script = ExtResource("1_sckpd")
 
-[node name="Room" type="MeshInstance3D" parent="." unique_id=197024868]
-mesh = ExtResource("1_duxqt")
+[node name="Walls" type="MeshInstance3D" parent="." unique_id=536458307]
+mesh = ExtResource("2_ixyut")
 
-[node name="Floor" type="MeshInstance3D" parent="." unique_id=1463964222]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
-material_override = ExtResource("2_nqids")
+[node name="Slice1" type="MeshInstance3D" parent="." unique_id=2113886616]
+mesh = ExtResource("3_30313")
+
+[node name="Slice2" type="MeshInstance3D" parent="." unique_id=285864295]
+mesh = ExtResource("4_hn0wa")
+
+[node name="Slice3" type="MeshInstance3D" parent="." unique_id=2051980823]
+mesh = ExtResource("5_wf0wm")
+
+[node name="Slice4" type="MeshInstance3D" parent="." unique_id=855560209]
+mesh = ExtResource("6_0nq6c")
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=1420205515]
+material_override = ExtResource("7_h24y0")
 cast_shadow = 0
-mesh = SubResource("PlaneMesh_sl8l7")
+mesh = SubResource("PlaneMesh_dwwjw")
 
-[node name="Banners" type="MeshInstance3D" parent="." unique_id=1939793451]
-mesh = ExtResource("3_dw83l")
+[node name="Banners" type="MeshInstance3D" parent="." unique_id=1058007290]
+mesh = ExtResource("8_6ffxb")
 
-[node name="Books" type="MultiMeshInstance3D" parent="." unique_id=1469261187]
+[node name="Orrery" type="Node3D" parent="." unique_id=1363546957]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+
+[node name="Rod" type="MeshInstance3D" parent="Orrery" unique_id=1441901933]
 cast_shadow = 0
-script = ExtResource("4_xdhtw")
-book_material = ExtResource("5_wucge")
+mesh = ExtResource("9_w61jv")
 
-[node name="Window" type="MeshInstance3D" parent="." unique_id=437874114]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -19.25)
-material_override = SubResource("ShaderMaterial_mwv5j")
+[node name="Ring1" type="MeshInstance3D" parent="Orrery" unique_id=1545042581]
 cast_shadow = 0
-mesh = SubResource("QuadMesh_sckpd")
+mesh = ExtResource("10_cmj7k")
 
-[node name="Moon" type="DirectionalLight3D" parent="." unique_id=1334722452]
-transform = Transform3D(-1, 5.0143647e-08, -7.161255e-08, 0, 0.81915206, 0.57357645, 8.742278e-08, 0.57357645, -0.81915206, 0, 0, 0)
+[node name="Ring2" type="MeshInstance3D" parent="Orrery" unique_id=474883272]
+cast_shadow = 0
+mesh = ExtResource("11_bo4up")
+
+[node name="Ring3" type="MeshInstance3D" parent="Orrery" unique_id=1573898113]
+cast_shadow = 0
+mesh = ExtResource("12_f4j2t")
+
+[node name="Books" type="Node3D" parent="." unique_id=646117715]
+script = ExtResource("13_2806k")
+book_material = ExtResource("14_12p4x")
+
+[node name="Window" type="MeshInstance3D" parent="." unique_id=1683184881]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, -24.35)
+material_override = SubResource("ShaderMaterial_6vshe")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_wj5bh")
+
+[node name="Moon" type="DirectionalLight3D" parent="." unique_id=410027932]
+transform = Transform3D(-1, 4.502606e-08, -7.493595e-08, 0, 0.8571673, 0.5150381, 8.742278e-08, 0.5150381, -0.8571673, 0, 0, 0)
 light_color = Color(0.52, 0.74, 1, 1)
 light_energy = 1.25
 shadow_enabled = true
-shadow_bias = 0.05
-shadow_normal_bias = 1.0
+shadow_bias = 0.06
+shadow_normal_bias = 1.2
 directional_shadow_mode = 0
-directional_shadow_max_distance = 34.0
+directional_shadow_max_distance = 46.0
 
-[node name="Shaft1" type="MeshInstance3D" parent="." unique_id=909601324]
-transform = Transform3D(0.9950042, 0.08177875, -0.0572621, 0, 0.57357645, 0.81915206, 0.09983342, -0.8150597, 0.57071096, -2, 2.787972, -14.012749)
-material_override = SubResource("ShaderMaterial_ixyut")
+[node name="Shaft1" type="MeshInstance3D" parent="." unique_id=1149637947]
+transform = Transform3D(0.9950042, 0.08557394, -0.051418014, 0, 0.5150381, 0.8571673, 0.09983342, -0.85288507, 0.51246506, -3, 4.9646573, -15.685494)
+material_override = SubResource("ShaderMaterial_id8ct")
 cast_shadow = 0
-mesh = SubResource("QuadMesh_30313")
+mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft2" type="MeshInstance3D" parent="." unique_id=1858623632]
-transform = Transform3D(0.99875027, 0.040940538, -0.028666874, 0, 0.57357645, 0.81915206, 0.04997917, -0.81812835, 0.57285964, -1, 2.787972, -14.012749)
-material_override = SubResource("ShaderMaterial_hn0wa")
+[node name="Shaft2" type="MeshInstance3D" parent="." unique_id=1234736696]
+transform = Transform3D(0.99875027, 0.04284051, -0.025741175, 0, 0.5150381, 0.8571673, 0.04997917, -0.8560961, 0.5143944, -1.5, 4.9646573, -15.685494)
+material_override = SubResource("ShaderMaterial_s204a")
 cast_shadow = 0
-mesh = SubResource("QuadMesh_30313")
+mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft3" type="MeshInstance3D" parent="." unique_id=1142183748]
-transform = Transform3D(1, 0, 0, 0, 0.57357645, 0.81915206, 0, -0.81915206, 0.57357645, 0, 2.787972, -14.012749)
-material_override = SubResource("ShaderMaterial_wf0wm")
+[node name="Shaft3" type="MeshInstance3D" parent="." unique_id=1685562896]
+transform = Transform3D(1, 0, 0, 0, 0.5150381, 0.8571673, 0, -0.8571673, 0.5150381, 0, 4.9646573, -15.685494)
+material_override = SubResource("ShaderMaterial_b6di0")
 cast_shadow = 0
-mesh = SubResource("QuadMesh_30313")
+mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft4" type="MeshInstance3D" parent="." unique_id=2057927756]
-transform = Transform3D(0.99875027, -0.040940538, 0.028666874, 0, 0.57357645, 0.81915206, -0.04997917, -0.81812835, 0.57285964, 1, 2.787972, -14.012749)
-material_override = SubResource("ShaderMaterial_0nq6c")
+[node name="Shaft4" type="MeshInstance3D" parent="." unique_id=946138167]
+transform = Transform3D(0.99875027, -0.04284051, 0.025741175, 0, 0.5150381, 0.8571673, -0.04997917, -0.8560961, 0.5143944, 1.5, 4.9646573, -15.685494)
+material_override = SubResource("ShaderMaterial_47oys")
 cast_shadow = 0
-mesh = SubResource("QuadMesh_30313")
+mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Shaft5" type="MeshInstance3D" parent="." unique_id=1827759569]
-transform = Transform3D(0.9950042, -0.08177875, 0.0572621, 0, 0.57357645, 0.81915206, -0.09983342, -0.8150597, 0.57071096, 2, 2.787972, -14.012749)
-material_override = SubResource("ShaderMaterial_h24y0")
+[node name="Shaft5" type="MeshInstance3D" parent="." unique_id=1286035980]
+transform = Transform3D(0.9950042, -0.08557394, 0.051418014, 0, 0.5150381, 0.8571673, -0.09983342, -0.85288507, 0.51246506, 3, 4.9646573, -15.685494)
+material_override = SubResource("ShaderMaterial_ftsq0")
 cast_shadow = 0
-mesh = SubResource("QuadMesh_30313")
+mesh = SubResource("QuadMesh_ylkt0")
 
-[node name="Lantern" type="OmniLight3D" parent="." unique_id=1037505967]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 6.1, -3)
+[node name="Lantern" type="OmniLight3D" parent="." unique_id=345761101]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 6.6, 15)
 light_color = Color(1, 0.62, 0.3, 1)
-light_energy = 1.1
-omni_range = 6.4
+light_energy = 1.7
+omni_range = 10.0
 
-[node name="Lantern2" type="OmniLight3D" parent="." unique_id=294351596]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 6.1, -7)
+[node name="Lantern2" type="OmniLight3D" parent="." unique_id=1659631660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 6.6, 9)
 light_color = Color(1, 0.62, 0.3, 1)
-light_energy = 1.1
-omni_range = 6.4
+light_energy = 1.7
+omni_range = 10.0
 
-[node name="Lantern3" type="OmniLight3D" parent="." unique_id=1840119586]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 6.1, -11)
+[node name="Lantern3" type="OmniLight3D" parent="." unique_id=146956383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 6.6, 3)
 light_color = Color(1, 0.62, 0.3, 1)
-light_energy = 1.1
-omni_range = 6.4
+light_energy = 1.7
+omni_range = 10.0
 
-[node name="Lantern4" type="OmniLight3D" parent="." unique_id=1038274329]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 6.1, -15)
+[node name="Lantern4" type="OmniLight3D" parent="." unique_id=541018360]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 6.6, -3)
 light_color = Color(1, 0.62, 0.3, 1)
-light_energy = 1.1
-omni_range = 6.4
+light_energy = 1.7
+omni_range = 10.0
 
-[node name="TargetLamp" type="SpotLight3D" parent="." unique_id=2090206535]
-transform = Transform3D(1, 0, 0, 0, 0.52991927, 0.8480481, 0, -0.8480481, 0.52991927, 0, 6.6, -8)
+[node name="Lantern5" type="OmniLight3D" parent="." unique_id=818072970]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 6.6, -9)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.7
+omni_range = 10.0
+
+[node name="Lantern6" type="OmniLight3D" parent="." unique_id=513976691]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 6.6, -15)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.7
+omni_range = 10.0
+
+[node name="Lantern7" type="OmniLight3D" parent="." unique_id=614878612]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 3.9, 6)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="Lantern8" type="OmniLight3D" parent="." unique_id=2017639504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 3.9, 0)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="Lantern9" type="OmniLight3D" parent="." unique_id=106946593]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 3.9, -12)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="Lantern10" type="OmniLight3D" parent="." unique_id=1447790805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 3.9, -18)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="Lantern11" type="OmniLight3D" parent="." unique_id=54641000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 3.9, 18)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="Lantern12" type="OmniLight3D" parent="." unique_id=1915844157]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 3.9, 18)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="OrreryGlow" type="OmniLight3D" parent="." unique_id=1233645122]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.5
+omni_range = 11.0
+
+[node name="TargetLamp" type="SpotLight3D" parent="." unique_id=1220732847]
+transform = Transform3D(1, 0, 0, 0, 0.4694716, 0.88294756, 0, -0.88294756, 0.4694716, 0, 9, 6)
 light_color = Color(1, 0.72, 0.45, 1)
 light_energy = 2.6
-spot_range = 10.0
+spot_range = 13.0
 spot_attenuation = 0.6
-spot_angle = 34.0
+spot_angle = 36.0
 
-[node name="Dust" type="GPUParticles3D" parent="." unique_id=560749473]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -8)
-material_override = SubResource("StandardMaterial3D_6ffxb")
+[node name="Dust" type="GPUParticles3D" parent="." unique_id=1200119428]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 0)
+material_override = SubResource("StandardMaterial3D_f7kol")
 cast_shadow = 0
-amount = 130
+amount = 240
 lifetime = 9.0
 preprocess = 9.0
-visibility_aabb = AABB(-6, -4, -11, 12, 8, 22)
+visibility_aabb = AABB(-9, -5, -19, 18, 10, 38)
 transform_align = 1
 transform_align_channel_filter = 1
-process_material = SubResource("ParticleProcessMaterial_bo4up")
-draw_pass_1 = SubResource("ArrayMesh_f4j2t")
+process_material = SubResource("ParticleProcessMaterial_qrkmk")
+draw_pass_1 = SubResource("ArrayMesh_yjoec")
 
-[node name="ParticleFloor" type="GPUParticlesCollisionBox3D" parent="." unique_id=244628942]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -4.5)
-size = Vector3(14, 1, 31)
-
-[node name="World" type="WorldEnvironment" parent="." unique_id=1486201965]
-environment = SubResource("Environment_2806k")
+[node name="World" type="WorldEnvironment" parent="." unique_id=243983966]
+environment = SubResource("Environment_gf1b3")

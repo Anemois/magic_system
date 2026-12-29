@@ -39,7 +39,7 @@ void fragment() {
 	float turn = max(1.0 - dot(n, normal_at(uv + px * vec2(1.0, 0.0))), 1.0 - dot(n, normal_at(uv + px * vec2(0.0, 1.0))));
 	float by_normal = smoothstep(0.25, 0.5, turn) * 0.75;
 
-	float fade = 1.0 - smoothstep(14.0, 34.0, d) * 0.75;
+	float fade = 1.0 - smoothstep(16.0, 46.0, d) * 0.75;
 	ALBEDO = ink;
 	ALPHA = max(by_depth, by_normal) * strength * fade;
 }
