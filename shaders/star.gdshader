@@ -10,6 +10,7 @@ instance uniform vec4 tint : source_color = vec4(1.0, 0.50, 0.10, 1.0);
 
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
+	size *= mix(0.15, 1.0, smoothstep(0.6, 4.0, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD)));      // a blast in your face must not hide the fight
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3]);
 }
 

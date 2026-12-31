@@ -13,7 +13,8 @@ func _init() -> void:
 	var slowest := 0
 	var bad := 0
 	var used := {}
-	var seen := {}
+	var stories := {}
+	var marks := PackedStringArray()
 	for n in tries:
 		var words := rng.randi_range(4, 14)
 		var spell := "G"
@@ -26,7 +27,7 @@ func _init() -> void:
 			spell += letter
 			gaps.append(rng.randf_range(0.3, 0.5))
 		if rng.randf() < 0.8:                    # most spells should go somewhere
-			spell += "PPPLE"[rng.randi_range(0, 4)]
+			spell += "PPPV"[rng.randi_range(0, 3)]
 			gaps.append(0.4)
 		var started := Time.get_ticks_usec()
 		var r := Bench.cast(spell, gaps, 20.0)
@@ -41,8 +42,12 @@ func _init() -> void:
 			used[k][0] += 1
 			used[k][1] += r.power
 		r.spell = spell
-		for k: String in r.names:
-			seen[k] = seen.get(k, 0) + 1
+		if r.story.size() > 1:
+			var told := " > ".join(r.story.slice(0, 12))
+			if not stories.has(told):
+				stories[told] = spell
+		if (n + 1) % 1000 == 0:
+			marks.append("%d after %d" % [stories.size(), n + 1])
 		r.erase("sim")
 		all.append(r)
 	print("tries %d  bad %d  broke %d  no effect %d  slowest %.0f ms for 20 s of play" % [tries, bad,
@@ -57,5 +62,9 @@ func _init() -> void:
 	for k: String in used:
 		line += "%s %.1f  " % [k, used[k][1] / used[k][0]]
 	print("mean power of spells with each word: ", line)
-	print("reactions seen by chance: %d of %d  " % [seen.size(), Reactions.count()], seen)
+	print("different reactions: ", ", ".join(marks))
+	var some := stories.keys()
+	for i in mini(12, some.size()):
+		var k: String = some[i * some.size() / 12]
+		print("   %-18s %s" % [stories[k], k])
 	quit()

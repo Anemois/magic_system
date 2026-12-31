@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
 // Magic lying on the floor, and the ring around things that sense.
-// INSTANCE_CUSTOM: x look (0 to 7 state, 8 ring), y strength, w seed.
+// INSTANCE_CUSTOM: x look (0 to 7 state, 8 ring, 9 slow time, 10 fast time), y strength, w seed.
 
 #include "toon_light.gdshaderinc"
 
@@ -13,7 +13,7 @@ varying flat float strength;
 varying flat float seed;
 
 void vertex() {
-	look = clamp(int(INSTANCE_CUSTOM.x + 0.5), 0, 8);
+	look = clamp(int(INSTANCE_CUSTOM.x + 0.5), 0, 10);
 	strength = INSTANCE_CUSTOM.y;
 	seed = INSTANCE_CUSTOM.w;
 }
@@ -28,6 +28,13 @@ void fragment() {
 		float wave = smoothstep(0.05, 0.02, abs(r - beat * 0.93)) * (1.0 - beat);
 		ALBEDO = LIGHT_C[8];
 		ALPHA = max(line * 0.75, wave * 0.8) * strength;
+	} else if (look > 8) {                       // twelve marks and rings, like a clock running wrong
+		float speed = look == 9 ? 0.10 : 1.6;
+		float marks = step(0.90, r) * step(r, 0.99) * step(0.72, fract((a / TAU + TIME * speed * 0.16) * 12.0));
+		float hand = smoothstep(0.035, 0.02, abs(sin(a - TIME * speed * 2.4)) * r) * step(0.0, cos(a - TIME * speed * 2.4)) * step(r, 0.86);
+		float rings = smoothstep(0.03, 0.012, abs(fract(r * 3.0 - TIME * speed * 0.6) - 0.5) * 0.33) * step(r, 0.88) * (1.0 - r * 0.6);
+		ALBEDO = look == 9 ? vec3(0.40, 0.55, 1.5) : vec3(2.2, 1.7, 0.45);
+		ALPHA = max(max(marks * 0.9, hand * 0.7), rings * 0.55) * strength * step(r, 1.0);
 	} else {
 		float moving = look == 2 || look == 5 ? 0.0 : TIME;
 		float n = vnoise(vec2(a * 2.5 + seed, seed)) * 0.5 + vnoise(p * 5.0 + vec2(seed, moving * 0.9)) * 0.5;

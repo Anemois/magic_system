@@ -25,6 +25,7 @@ void vertex() {
 	look = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 8);
 	seed = INSTANCE_CUSTOM.w;
 	float size = length(MODEL_MATRIX[0].xyz);
+	size *= mix(0.18, 1.0, smoothstep(0.5, 3.2, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD)));      // a blast in your face must not hide the fight
 	mat4 m = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	mat4 spin = mat4(vec4(cos(a), -sin(a), 0, 0), vec4(sin(a), cos(a), 0, 0), vec4(0, 0, 1, 0), vec4(0, 0, 0, 1));
 	MODELVIEW_MATRIX = VIEW_MATRIX * m * spin * mat4(vec4(size, 0, 0, 0), vec4(0, size, 0, 0), vec4(0, 0, size, 0), vec4(0, 0, 0, 1));

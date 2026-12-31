@@ -7,24 +7,27 @@ enum Kind { SLIDER, CHOICE, HEADING }
 
 const TABS: Array[String] = ["Mouse", "Camera", "Sound", "Picture", "Keys"]
 
-## `when` greys an option out unless another option has one of the listed values.
+## `when` greys an option out unless another option has one of the listed values,
+## or the one in `also` does.
 const LIST: Array[Dictionary] = [
 	{tab = "Mouse", key = "aim_speed", name = "Aiming speed", kind = Kind.SLIDER, from = 0.1, to = 3.0, step = 0.05, start = 1.0, unit = "%", help = "How fast the mouse turns you while you aim. The keys - and = change it too."},
-	{tab = "Mouse", key = "turn_speed", name = "View turning speed", kind = Kind.SLIDER, from = 0.2, to = 3.0, step = 0.05, start = 1.0, unit = "%", help = "For turning the high view with the middle button held."},
+	{tab = "Mouse", key = "turn_speed", name = "View turning speed", kind = Kind.SLIDER, from = 0.2, to = 3.0, step = 0.05, start = 1.0, unit = "%", when = ["style", [0]], help = "For turning the high view with the middle button held."},
+	{tab = "Mouse", key = "arrow", name = "Arrow for full speed", kind = Kind.SLIDER, from = 0.06, to = 0.40, step = 0.01, start = 0.16, unit = "%", when = ["style", [1]], help = "How far you draw to walk at full speed, as a share of the screen height."},
 	{tab = "Mouse", key = "invert", name = "Up and down", kind = Kind.CHOICE, options = ["Normal", "Reversed"], start = 0, help = "Which way you look when the mouse moves up."},
 	{tab = "Mouse", key = "swap", name = "Buttons", kind = Kind.CHOICE, options = ["Right walks, left shoots", "Left walks, right shoots"], start = 0, help = "Swap the two mouse buttons."},
 
-	{tab = "Camera", key = "aim_view", name = "Where you aim from", kind = Kind.CHOICE, options = ["Behind the shoulder", "First person", "Stay up high"], start = 0, help = "Where the camera goes while you hold the button."},
+	{tab = "Camera", key = "style", name = "How you play", kind = Kind.CHOICE, options = ["High camera, click to walk", "First person, draw to walk"], start = 1, help = "First person: hold right click and draw an arrow. You keep walking that way when you let go. A right click alone stops you."},
+	{tab = "Camera", key = "aim_view", name = "Where you aim from", kind = Kind.CHOICE, options = ["Behind the shoulder", "First person", "Stay up high"], start = 0, when = ["style", [0]], help = "Where the camera goes while you hold the button."},
 	{tab = "Camera", key = "quick", name = "Quick click", kind = Kind.CHOICE, options = ["Comes down, then shoots", "Shoots from up high"], start = 0, when = ["aim_view", [0, 1]], help = "With the second choice, a quick click shoots at the pointer at once and only holding brings the camera down."},
 	{tab = "Camera", key = "hold_time", name = "Hold before coming down", kind = Kind.SLIDER, from = 0.05, to = 0.6, step = 0.01, start = 0.18, unit = " s", when = ["quick", [1]], help = "How long you hold the button before the camera comes down."},
 	{tab = "Camera", key = "drop_time", name = "Time to come down", kind = Kind.SLIDER, from = 0.05, to = 0.7, step = 0.01, start = 0.20, unit = " s", when = ["aim_view", [0, 1]], help = "Longer is calmer, shorter is faster."},
 	{tab = "Camera", key = "rise_time", name = "Time to go back up", kind = Kind.SLIDER, from = 0.05, to = 1.2, step = 0.01, start = 0.42, unit = " s", when = ["aim_view", [0, 1]], help = "Longer is calmer, shorter is faster."},
 	{tab = "Camera", key = "after_shot", name = "After a shot", kind = Kind.CHOICE, options = ["Keep facing your target", "Turn back"], start = 0, when = ["aim_view", [0, 1]], help = "Which way the high view faces once it is up again."},
-	{tab = "Camera", key = "high_fov", name = "Field of view up high", kind = Kind.SLIDER, from = 30.0, to = 80.0, step = 1.0, start = 50.0, unit = "°", help = "Bigger shows more of the hall."},
-	{tab = "Camera", key = "height", name = "Height of the high view", kind = Kind.SLIDER, from = 0.6, to = 1.5, step = 0.05, start = 1.0, unit = "%", help = "The mouse wheel changes this too."},
+	{tab = "Camera", key = "high_fov", name = "Field of view up high", kind = Kind.SLIDER, from = 30.0, to = 80.0, step = 1.0, start = 50.0, unit = "°", when = ["style", [0]], help = "Bigger shows more of the hall."},
+	{tab = "Camera", key = "height", name = "Height of the high view", kind = Kind.SLIDER, from = 0.6, to = 1.5, step = 0.05, start = 1.0, unit = "%", when = ["style", [0]], help = "The mouse wheel changes this too."},
 	{tab = "Camera", key = "shoulder_fov", name = "Field of view behind the shoulder", kind = Kind.SLIDER, from = 40.0, to = 100.0, step = 1.0, start = 54.0, unit = "°", when = ["aim_view", [0]], help = "Bigger shows more to the sides."},
 	{tab = "Camera", key = "shoulder", name = "Shoulder", kind = Kind.CHOICE, options = ["Right", "Left"], start = 0, when = ["aim_view", [0]], help = "Which shoulder you look over."},
-	{tab = "Camera", key = "first_fov", name = "Field of view in first person", kind = Kind.SLIDER, from = 50.0, to = 110.0, step = 1.0, start = 75.0, unit = "°", when = ["aim_view", [1]], help = "Bigger shows more to the sides."},
+	{tab = "Camera", key = "first_fov", name = "Field of view in first person", kind = Kind.SLIDER, from = 50.0, to = 110.0, step = 1.0, start = 75.0, unit = "°", when = ["aim_view", [1]], also = ["style", [1]], help = "Bigger shows more to the sides."},
 	{tab = "Camera", key = "shake", name = "Camera shake", kind = Kind.SLIDER, from = 0.0, to = 1.5, step = 0.05, start = 1.0, unit = "%", help = "How much explosions move the camera."},
 
 	{tab = "Sound", key = "volume", name = "Volume", kind = Kind.SLIDER, from = 0.0, to = 1.0, step = 0.01, start = 0.5, unit = "%", help = "Everything together."},
@@ -37,7 +40,7 @@ const LIST: Array[Dictionary] = [
 	{tab = "Picture", key = "fps", name = "Frame limit", kind = Kind.CHOICE, options = ["None", "60", "120", "144", "240"], start = 0, help = "A limit keeps the PC cooler and quieter."},
 	{tab = "Picture", key = "flashes", name = "Impact flashes", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "Two black and white frames when something big explodes."},
 	{tab = "Picture", key = "guides", name = "Heat guide", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "The heat line, and dimmed tiles for words that would burst the spell."},
-	{tab = "Picture", key = "names", name = "Reaction names", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "Shows the name of a reaction where it happens."},
+	{tab = "Picture", key = "names", name = "What happens, in words", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "Shows \"Melts\", \"Boils\" and so on where it happens. The lab always does."},
 	{tab = "Picture", key = "stats", name = "Speed numbers", kind = Kind.CHOICE, options = ["Off", "On"], start = 0, help = "F3 changes it too."},
 ]
 
@@ -79,7 +82,7 @@ func on(key: String) -> bool:
 
 ## False when another option makes this one pointless.
 func matters(o: Dictionary) -> bool:
-	if not o.has("when"):
+	if not o.has("when") or o.has("also") and o.also[1].has(pick(o.also[0])):
 		return true
 	return o.when[1].has(pick(o.when[0])) and matters(option(o.when[0]))
 

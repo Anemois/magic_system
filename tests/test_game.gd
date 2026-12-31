@@ -14,6 +14,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	game = load("res://game/main.tscn").instantiate()
 	root.add_child(game)
+	game.settings.put("style", 0, false)            # test_match.gd is for first person
 	await create_timer(0.6).timeout
 	var nodes := get_node_count()
 
@@ -75,10 +76,10 @@ func _run() -> void:
 	_check("mashing says Too hot", game.hud._title == "Too hot")
 	await _keys([[KEY_F, 0.08], [KEY_E, 0.06], [KEY_F, 1.5]])
 	_check("rushed chill says Cracked", game.hud._title == "Cracked")
-	await _keys([[KEY_F, 0.4], [KEY_D, 0.3], [KEY_S, 0.3], [KEY_A, 0.3]])
+	await _keys([[KEY_F, 0.5], [KEY_F, 0.4], [KEY_D, 0.3], [KEY_S, 0.3], [KEY_A, 0.3]])
 	await _mouse_to(mid.center())
 	_button(MOUSE_BUTTON_LEFT, true)
-	await create_timer(10.5).timeout
+	await create_timer(11.0).timeout
 	_check("aiming too long cracks it and lets you go", game.hud._title == "Held too long" and not game.rig.want_low and game.me.hand.is_empty(), game.hud._title)
 	_button(MOUSE_BUTTON_LEFT, false)
 
@@ -127,9 +128,7 @@ func _run() -> void:
 	_check("the camera never leaves the hall", outside == 0, "%d frames outside" % outside)
 	game.rig.yaw = 0.0
 
-	# Saving and moving words
-	game.book.keep(0, game.last_record)
-	_check("a cast can be saved", game.book.spells[0].spell == "GKSP" and game.book.spells[0].gaps.size() == 4, game.book.spells[0].spell)
+	# Moving words
 	game.page.toggle()
 	game.page._picked = Words.Id.SPIN
 	game.page.take_key(KEY_S)
@@ -143,17 +142,17 @@ func _run() -> void:
 	game.page._picked = -1
 	game.page.toggle()
 	game.book.reset_keys()
-	var old := {layout = 1.0, keys = [], words = [], spells = game.book.spells}
-	for w in Words.COUNT:
-		old.keys.append(float(KEY_F13 + w))
-		old.words.append(float(w))
 	var saved := FileAccess.open(Spellbook.file, FileAccess.WRITE)
-	saved.store_string(JSON.stringify(old))
+	saved.store_string(JSON.stringify({layout = 3.0, keys = range(100, 124), words = range(24), spells = [], finds = []}))
 	saved.close()
 	var fresh := Spellbook.new()
 	fresh.load_saved()
-	_check("old key files keep the spells but not the keys", fresh.word_for(KEY_F) == Words.Id.GATHER and fresh.spells[0].spell == game.book.spells[0].spell)
+	var kept := Spellbook.file.get_basename() + "_old.json"
+	_check("a book with the old 24 words starts anew, and a copy is kept", fresh.word_for(KEY_F) == Words.Id.GATHER and not fresh.own.is_empty() and FileAccess.file_exists(kept))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(kept))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Spellbook.file))
+
+	await _test_own(mid)
 
 	await _test_settings(mid)
 
@@ -204,6 +203,7 @@ func _test_settings(mid: Target) -> void:
 			s.put(o.key, v, false)
 			await process_frame
 		s.put(o.key, o.start, false)
+	s.put("style", 0, false)
 	_check("every option can be changed and put back", s.values.values().all(func(v: float) -> bool: return is_finite(v)) and s.pick("quick") == 0)
 
 	# The page itself, with a real mouse and real keys
@@ -337,12 +337,200 @@ func _test_settings(mid: Target) -> void:
 	s.put("after_shot", 0, false)
 	s.put("swap", 0, false)
 
-	# Reactions are written down the first time
-	game.book.found.clear()
-	await _keys([[KEY_F, 0.45], [KEY_F, 0.45], [KEY_D, 0.4], [KEY_C, 0.5]])
-	_check("finding a reaction writes it in the book", game.book.found.has("Plasma"), ", ".join(game.book.found))
-	await create_timer(12.0).timeout
-	game.book.found.clear()
+	await _test_finds(mid)
+
+
+## Words made of words: recording one, naming it, putting it on a key, building on
+## it, and what the hands allow.
+func _test_own(mid: Target) -> void:
+	var book: Spellbook = game.book
+	var own: WordPlayer = game.own
+	game.me.pos = Vector3(0, 0, 11)
+	game.player.goal = Vector3.INF
+	game.me.hand.clear()
+	await create_timer(2.0).timeout
+
+	# Say three words between two presses, and they are a word
+	await _keys([[KEY_QUOTELEFT, 0.1]])
+	_check("one key starts a word of your own", own.making)
+	await _keys([[KEY_S, 0.35], [KEY_W, 0.5], [KEY_V, 0.35]])
+	_check("the words are said as always", game.me.shield != null and own.steps == (["S", "X", "V"] as Array[String]), str(own.steps))
+	await _keys([[KEY_QUOTELEFT, 0.15]])
+	_check("the same key ends it and asks for a name", game.page.visible and game.page.tab == BookPage.OWN and game.page.writing())
+	await _type("Twins")
+	await _keys([[KEY_ENTER, 0.1], [KEY_D, 0.1]])
+	_check("then for a key, but not one of the twelve", game.page._key_for > 0 and game.page._note.contains("Kindle"), game.page._note)
+	await _keys([[KEY_T, 0.1]])
+	var w: Dictionary = book.own_on(KEY_T)
+	_check("and there it is", not w.is_empty() and w.name == "Twins" and book.letters(w) == "SXV", str(w))
+	_check("with your rhythm", not w.is_empty() and absf(w.gaps[0] - 0.35) < 0.08 and absf(w.gaps[1] - 0.5) < 0.08, str(w.get("gaps")))
+	_check("and your hands are free again", game.me.hand.is_empty())
+	await _keys([[KEY_TAB, 0.2]])
+	await create_timer(1.0).timeout
+
+	# A word in a word in a word
+	var steps: Array[String] = ["G", "Z", "#%d" % book.own_called("Orbit").id]
+	var gaps: Array[float] = [0.4, 0.3, 0.3]
+	var orb := book.make("Orb", steps, gaps, KEY_G)
+	steps = ["#%d" % orb.id, "X", "G", "K", "O", "P"]
+	gaps = [0.3, 0.3, 0.3, 0.3, 0.3, 0.3]
+	var big := book.make("Big", steps, gaps, KEY_H)
+	_check("words can be made of words", book.letters(big) == "GZVOXGKOP" and book.told(big).begins_with("Orb Split"), book.told(big))
+	steps = ["#%d" % big.id]
+	gaps = [0.3]
+	_check("but not of themselves", book.make("Orb", steps, gaps, 0, orb.id).is_empty() and book.letters(orb) == "GZVO")
+	await _keys([[KEY_H, 0.05]])
+	_check("one key says all of it", own.busy())
+	await _keys([[KEY_X, 0.0]])                      # waits for its turn
+	await create_timer(6.0).timeout
+	_check("in order, with what you press meanwhile at the end", game.record.spelled() == "GZVOXGKOPF" and not game.record.overheated, game.record.spelled())
+	_check("and it is what the words make", game.me.hand.any(func(b: SpellBody) -> bool: return b.is_whirl()) and game.me.hand.any(func(b: SpellBody) -> bool: return b.done))
+	game.me.hand.clear()
+	await create_timer(1.5).timeout
+
+	# Never faster than hands can take it
+	steps = ["G", "G", "G", "K", "S", "P"]
+	gaps = [0.05, 0.05, 0.05, 0.05, 0.05, 0.05]
+	var quick := book.make("Rush", steps, gaps, KEY_Y)
+	var least := book.quickest(quick)
+	var from: float = game.sim.time()
+	await _keys([[KEY_Y, 0.02]])
+	await _mouse_to(mid.center())
+	_button(MOUSE_BUTTON_LEFT, true)                # you may aim while it is still being said
+	await create_timer(0.3).timeout
+	_check("you can aim meanwhile", game.player.aiming and own.busy())
+	_button(MOUSE_BUTTON_LEFT, false)
+	while own.busy() and game.sim.time() < from + 8.0:
+		await process_frame
+	_check("it waits for your hands instead of bursting", not game.record.overheated and game.record.spelled() == "GGGKSP" and game.sim.time() - from < least + 0.7, "%.1f s, at best %.1f s" % [game.sim.time() - from, least])
+	await create_timer(0.3).timeout
+	_check("the shot comes last", game.record.released >= 0.0 and game.me.hand.is_empty())
+	await create_timer(2.5).timeout
+
+	# The page: building with clicks
+	await _keys([[KEY_TAB, 0.1]])
+	await _press_spot(game.page._tabs[BookPage.OWN])
+	game.page.show_own(orb.id)
+	await process_frame
+	await process_frame
+	var tiles: Array = game.page._spots.filter(func(x: Dictionary) -> bool: return x.rect.size == Vector2(160, 40))
+	await _press_spot(tiles[book.words.find(Words.Id.SPLIT)].rect)
+	_check("a click adds a word", book.letters(orb) == "GZVOX" and book.letters(big) == "GZVOXXGKOP", book.letters(orb))
+	game.page._take_step(0)
+	_check("and takes one out", book.letters(orb) == "ZVOX")
+	var many := book.own.size()
+	game.page._delete_word()
+	_check("deleting one leaves its steps in the others", book.own.size() == many - 1 and book.letters(big) == "ZVOXXGKOP" and book.own_on(KEY_G).is_empty(), book.told(big))
+	await _keys([[KEY_TAB, 0.1]])
+	book.save()
+	var fresh := Spellbook.new()
+	fresh.load_saved()
+	_check("they are kept on disk", fresh.own.size() == book.own.size() and fresh.letters(fresh.own_on(KEY_H)) == "ZVOXXGKOP" and fresh.own_on(KEY_T).name == "Twins")
+	book.bind(Words.Id.SPIN, KEY_H)
+	_check("a basic word may take its key", book.own_on(KEY_H).is_empty() and book.word_for(KEY_H) == Words.Id.SPIN)
+	book.reset_keys()
+
+	# Letting go of everything
+	await _keys([[KEY_F9, 0.3], [KEY_QUOTELEFT, 0.1]])
+	game._empty_hall()
+	_check("leaving stops it", not own.busy() and not own.making)
+	for damaged: String in ['{"layout": 4, "keys": [], "words": [], "own": [], "finds": []}', '{"layout": 4}', "[1]"]:
+		var f := FileAccess.open(Spellbook.file, FileAccess.WRITE)
+		f.store_string(damaged)
+		f.close()
+		fresh = Spellbook.new()
+		fresh.load_saved()
+	_check("a damaged book does no harm", fresh.word_for(KEY_F) == Words.Id.GATHER and fresh.own.size() == Spellbook.STARTERS.size())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Spellbook.file))
+
+
+func _type(text: String) -> void:
+	for c in text:
+		var e := InputEventKey.new()
+		e.unicode = c.unicode_at(0)
+		e.keycode = OS.find_keycode_from_string(c.to_upper()) if c != " " else KEY_SPACE
+		e.physical_keycode = e.keycode
+		e.pressed = true
+		Input.parse_input_event(e)
+		await process_frame
+
+
+## Finding, naming, sharing and looking inside.
+func _test_finds(mid: Target) -> void:
+	var book: Spellbook = game.book
+	book.finds.clear()
+	game.me.pos = Vector3(0, 0, 8)
+	game.play("GGKSGFSRP", [0.55, 0.5, 0.4, 0.4, 0.5, 0.4, 0.4, 0.4, 0.4], game.now())
+	await create_timer(17.0).timeout
+	_check("a new reaction is written down", book.finds.size() == 1 and book.finds[0].story.size() > 1, " > ".join(book.finds[0].story) if book.finds.size() > 0 else "nothing")
+	if book.finds.is_empty():
+		return
+	game.play("GGKSGFSRP", [0.55, 0.5, 0.4, 0.4, 0.5, 0.4, 0.4, 0.4, 0.4], game.now())
+	await create_timer(17.0).timeout
+	_check("but only once", book.finds.size() == 1)
+
+	await _keys([[KEY_TAB, 0.1]])
+	await _press_spot(game.page._tabs[BookPage.REACTIONS])
+	_check("the book has a page for them", game.page.visible and game.page.tab == BookPage.REACTIONS)
+	var button: Array = game.page._spots.filter(func(x: Dictionary) -> bool: return x.rect.size == Vector2(170, 46))
+	await _press_spot(button[0].rect)
+	_check("a click starts a name", game.page.writing())
+	await _type("Egg [of] F")
+	book.finds.push_front({name = "", spell = "GK", gaps = [0.4, 0.4], story = ["Goes out", "Boils"] as Array[String], power = 0.0})
+	game.page.pushed_down()                        # another one arrives while you type
+	await _keys([[KEY_BACKSPACE, 0.05], [KEY_BACKSPACE, 0.05], [KEY_ENTER, 0.05]])
+	_check("a new one on top does not take the name", book.finds[0].name == "")
+	book.finds.pop_front()
+	_check("typing names it and says no words", book.finds[0].name == "Egg of" and game.me.hand.is_empty() and game.page.visible, book.finds[0].name)
+	await _keys([[KEY_TAB, 0.1]])
+	_check("your name shows when you cast it again", book.own_name("GGKSGFSRP") == "Egg of")
+
+	var line := Spellbook.to_code(book.finds[0])
+	var back := Spellbook.from_code(line)
+	_check("a recipe survives being sent", back.spell == "GGKSGFSRP" and back.name == "Egg of" and absf(back.gaps[0] - book.finds[0].gaps[0]) < 0.006, line)
+	var bad := 0
+	for junk: String in ["", "[", "[]", "x [GKSP 1 2 3]", "x [GK?P 1 2 3 4]", "x [GKSP 1 2 a 4]", "[%s]" % "G".repeat(900), "hello"]:
+		bad += int(not Spellbook.from_code(junk).is_empty())
+	_check("nonsense is not a recipe", bad == 0)
+	_check("a friend's recipe can be learned once", book.learn("Hot Rain [GGFKKSP 50 50 30 30 30 30 30]") and not book.learn("Hot Rain [GGFKKSP 50 50 30 30 30 30 30]") and book.finds[0].story.is_empty())
+	book.save()
+	var fresh := Spellbook.new()
+	fresh.load_saved()
+	_check("finds are kept on disk", fresh.finds.size() == 2 and fresh.finds[1].name == "Egg of" and fresh.finds[1].story == book.finds[1].story)
+	for i in 100:
+		book.finds.push_front({name = "", spell = "GK", gaps = [0.4, 0.4], story = ["Boils", str(i)] as Array[String], power = 0.0})
+	var r := CastRecord.new()
+	r.words = [{word = Words.Id.GATHER, at = 0.0}]
+	r.released = 1.0
+	r.story = ["Melts", "Boils"]
+	book.write_down(r)
+	_check("a full book drops old ones without a name", book.finds.size() == Spellbook.MOST_FINDS and book.finds.any(func(f: Dictionary) -> bool: return f.name == "Egg of"))
+	book.finds.clear()
+
+	# The lab, and slow motion
+	await _keys([[KEY_F10, 0.1]])
+	_check("the lab opens", game.lab.visible and game.speed == 1.0)
+	await _keys([[KEY_F, 0.45], [KEY_D, 0.4], [KEY_S, 0.4], [KEY_F, 0.45], [KEY_X, 0.4], [KEY_S, 0.4]])
+	_check("it sees a heart and a coat", game.lab.subject() != null and game.lab.subject().layers().size() == 2)
+	await _keys([[KEY_F10, 0.1]])
+	var before: float = game.now()
+	var ticks := Time.get_ticks_msec()
+	await create_timer(1.0, true, false, true).timeout
+	var share: float = (game.now() - before) / ((Time.get_ticks_msec() - ticks) / 1000.0)
+	_check("slow motion slows the rules", absf(share - 0.25) < 0.02 and absf(game.sim.time() - game.now()) < 0.6, "%.2f of the speed" % share)
+	await _keys([[KEY_F10, 0.05]])
+	_check("and ends again", game.speed == 1.0 and Engine.time_scale == 1.0 and not game.lab.visible)
+	game.player.press_aim()
+	game.player.let_go()
+	await create_timer(6.0).timeout
+
+
+func _press_spot(r: Rect2) -> void:
+	await _point_at(r.get_center())
+	await _press_at(r.get_center(), true)
+	await _press_at(r.get_center(), false)
+	await process_frame
+	await process_frame
 
 
 func _look(by: Vector2) -> void:

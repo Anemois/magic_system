@@ -281,6 +281,27 @@ func arc(from: Vector3, to: Vector3, power: float) -> void:
 		streak(to, any_way() * _rng.randf_range(1.5, 6.0), 0.6, 0.4, SPARK[3], -8.0, 1.0)
 
 
+## Someone burning, dripping or frozen. Returns the colour to light them with; its
+## alpha is how much.
+func wear(t: Target, at: Transform3D, delta: float) -> Color:
+	var glow := Color(1, 1, 1, 0)
+	if t.burning > 0.0:
+		var n := delta * 26.0 * density
+		while randf() < n:
+			n -= 1.0
+			puff(at * Vector3(randf_range(-0.34, 0.34), randf_range(0.4, 1.7), randf_range(-0.2, 0.34)), Vector3(0, 0.6, 0), randf_range(0.30, 0.62), 0.55, Look.FLAME, 2.6, 0.0, Vector2(0.9, 0.3))
+		glow = Color(1.0, 0.45, 0.16, minf(t.burning, 1.0) * 0.22)
+	elif t.frozen > 0.0:
+		if randf() < delta * 9.0:
+			puff(at * Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.6), 0.3), Vector3(0, -0.2, 0), 0.4, 0.8, Look.FROST)
+		glow = Color(0.25, 0.75, 1.0, minf(t.frozen, 1.0) * 0.55)
+	elif t.wet > 0.02:
+		if randf() < delta * 14.0:
+			streak(at * Vector3(randf_range(-0.45, 0.45), randf_range(0.5, 1.7), randf_range(-0.1, 0.4)), Vector3.ZERO, 0.35, 0.5, SPARK[SpellBody.State.WATER], -9.0)
+		glow = Color(0.08, 0.36, 0.95, minf(t.wet, 1.0) * 0.30)
+	return glow
+
+
 ## Shows everything once, out of sight, so no shader has to load in a fight.
 func warm_up(at: Vector3) -> void:
 	for state in 8:

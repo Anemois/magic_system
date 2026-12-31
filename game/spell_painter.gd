@@ -1,11 +1,13 @@
 class_name SpellPainter
 extends Node3D
-## Draws every spell with six MultiMeshes: cores, crystals, shells, funnels,
-## ground marks and beads. A hundred spells cost the same six draw calls as one.
+## Draws every spell with twelve MultiMeshes, one for each shape that magic can
+## take. A hundred spells cost the same twelve draw calls as one, and a shape that
+## nobody has cast costs nothing.
 
 const FLAMES_PER_SECOND := 850.0            # shared by everything that burns
-const RING := 8                             # the look after the eight states in ground.gdshader
-const MOST := {"core": 260, "crystal": 160, "shell": 300, "funnel": 40, "ground": 110, "bead": 260}
+const RING := 8                             # the looks after the eight states in ground.gdshader
+const SLOW_TIME := 9
+const MOST := {"core": 260, "crystal": 160, "shell": 300, "funnel": 40, "ground": 110, "bead": 260, "beam": 12, "ribbon": 60, "wave": 24, "veil": 24, "spirit": 40, "pane": 4}
 
 ## What the picture remembers about one body between frames.
 class Look:
@@ -19,6 +21,8 @@ class Look:
 	var turn := 0.0
 	var seen := 0
 	var age := 0.0
+	var way := Vector3.FORWARD             # where the last blow came from, or a spirit looks
+	var struck := 0.0
 
 var fx: Fx
 var lights: LightDirector
@@ -50,6 +54,12 @@ func _ready() -> void:
 	_layer("funnel", _funnel(), "whirl")
 	_layer("bead", bead, "bead")
 	_layer("shell", ball, "shell")
+	_layer("beam", _tube(1.0, Vector3.FORWARD, 14, 30), "beam")
+	_layer("ribbon", _threads(), "ribbon")
+	_layer("wave", _sheet(), "wave")
+	_layer("veil", _tube(1.0, Vector3.UP, 30, 10), "veil")
+	_layer("spirit", _hood(), "spirit")
+	_layer("pane", _pane(), "pane")
 
 
 func _layer(key: String, mesh: Mesh, shader: String) -> void:
@@ -121,7 +131,7 @@ func paint(b: SpellBody, at: Vector3, drift: Vector3, held: bool, delta: float) 
 		_looks[b.id] = k
 	k.seen = _frame
 	k.age += delta
-	k.offset = k.offset.lerp(drift, 1.0 - exp(-(16.0 if held else 7.0) * delta))
+	k.offset = drift if b.streams else k.offset.lerp(drift, 1.0 - exp(-(16.0 if held else 7.0) * delta))
 	var p := at + k.offset
 	var speed := (p - k.last) / maxf(delta, 0.001)
 	k.last = p
@@ -131,23 +141,194 @@ func paint(b: SpellBody, at: Vector3, drift: Vector3, held: bool, delta: float) 
 	var wide := radius_of(total) * (1.0 if held else 1.45) * (1.0 + (b.size - 1.0) * 0.35)
 	if held and _crowd > 8:
 		wide *= 0.75
+	if b.bound() and not b.lives() and not held:
+		wide *= 0.72
 	k.size = lerpf(k.size, wide, 1.0 - exp(-18.0 * delta))
-	k.turn += delta * (1.0 + b.spin * 5.0) * b.tempo
+	k.turn += delta * (1.0 + b.spin * 5.0) * b.tempo * b.here
+	k.struck = move_toward(k.struck, 0.0, delta * 1.8)
 
-	if b.planted and not b.is_shell:
+	if b.streams and not held:
+		_paint_beam(b, p, k, delta)
+		return
+	if b.stands():
+		_paint_veil(b, p, k, delta)
+	elif b.lives():
+		_paint_spirit(b, p, k, held, speed, delta)
+	elif b.is_wave() and not held:
+		_paint_wave(b, p, k, delta)
+	elif b.planted and not b.is_shell:
 		_paint_patch(b, p, k, delta)
 	elif b.is_whirl():
 		_paint_whirl(b, p, k, held, delta)
 	else:
 		_paint_body(b, p, k, held, speed, delta)
-	if b.senses and not held:
-		var r := SpellSim.sense_reach(b) + Target.RADIUS
+	if not held and b.pull > 0 and b.is_field():     # time drags round a strong pull
+		var r := b.reach() * clampf(k.age * 2.5, 0.0, 1.0) * 1.1
+		_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(p.x, 0.035, p.z)), Color(SLOW_TIME, 0.9, 0, b.id % 7))
+	if not b.is_shell and not b.kids.is_empty():
+		_paint_held(b, p, k, held, delta)
+	if b.planted and b.is_shell and not held:
+		var r := SpellSim.trap_reach(b) + Target.RADIUS
 		_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(p.x, 0.03, p.z)), Color(RING, clampf(k.age * 2.0, 0.0, 1.0), 0, b.id % 17 * 0.13))
-	if b.pull > 0.0:
+	if b.pull > 0:
 		_trickle_in(b, p, k, held, delta)
 	if held or _crowd <= 12:
 		_paint_beads(b, p, k, held)
 	_ask_light(b, p, held, total)
+
+
+# --- the shapes of loose magic ---------------------------------------------
+
+var aims := {}                              # mage -> where they aim, for beams
+
+
+var _panes := {}                             # mage -> {age, struck, size}
+
+
+## A blow on this mage's shield.
+func strike(who: int, hard: float) -> void:
+	if _panes.has(who):
+		_panes[who].struck = maxf(_panes[who].struck, clampf(0.35 + hard * 0.12, 0.0, 1.0))
+
+
+func paint_shield(who: int, s: Shield, at: Vector3, way: Vector3, delta: float) -> void:
+	var k: Dictionary = _panes.get_or_add(who, {age = 0.0, struck = 0.0, size = s.radius()})
+	k.age += delta
+	k.struck = move_toward(k.struck, 0.0, delta * 3.0)
+	k.size = lerpf(k.size, s.radius(), 1.0 - exp(-22.0 * delta))
+	var flat := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+	_put("pane", Transform3D(flat.scaled(Vector3.ONE * k.size), at), Color(1.0 - s.share(), k.struck, clampf(k.age / 0.10, 0.1, 1.05), s.focus + 0.13 + who * 0.4))
+	lights.ask(-900 - who, at, Color(0.45, 0.7, 1.0).lerp(Color(1.0, 0.75, 0.4), s.focus / 3.0), 0.7 + 0.5 * s.focus + 2.0 * k.struck, 4.5)
+
+
+func forget_shield(who: int) -> void:
+	_panes.erase(who)
+
+
+func _paint_beam(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
+	var state := int(b.state)
+	var end: Vector3 = b.pos + aims.get(b.caster, b.facing) * b.line
+	var way := end - p
+	var long := way.length()
+	if long < 0.2:
+		return
+	way /= long
+	var flat := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+	var grown := clampf(k.age * 14.0, 0.1, 1.0)
+	var last := clampf(b.bulk() / maxf(b.flow * 0.18, 0.01), 0.15, 1.0)      # it thins out at the end
+	var r := (0.10 + 0.020 * sqrt(b.flow)) * b.size * last
+	_put("beam", Transform3D(flat.scaled_local(Vector3(r, r, long * grown)), p), Color(long * grown, 1.15, state, b.id % 17))
+	_put("ribbon", Transform3D((flat * Basis(Vector3.UP, PI)).scaled_local(Vector3(r * 2.4, r * 2.4, long * grown)), p), Color(long * 0.55, 1.1, state, b.id % 23))
+	_put("core", Transform3D(flat.scaled(Vector3.ONE * r * 1.7), p), Color(0.0, 1.1, state, b.id % 11))
+	k.owed = minf(k.owed + 90.0 * Fx.density * delta, 8.0)
+	var tip := p + way * long * grown
+	while k.owed >= 1.0:
+		k.owed -= 1.0
+		var out := fx.any_way()
+		if randf() < 0.4:                          # where it ends, and along the way
+			fx.puff(tip + out * 0.15, out * 1.6 - way * 0.8, randf_range(0.5, 1.0) * b.size, 0.4, Fx.LOOK_OF[state], 1.0, 1.5, Vector2(0.7, 1.0))
+		elif randf() < 0.6:
+			fx.streak(tip, (out * 1.2 - way).normalized() * randf_range(2.0, 7.0), 0.7, 0.32, Fx.SPARK[state], -6.0, 0.8)
+		else:
+			fx.puff(p + way * long * randf() + out * r, way * 4.0 + out * 0.5, r * randf_range(2.5, 4.5), 0.3, Fx.LOOK_OF[state], 0.6, 1.0, Vector2(0.8, 0.4))
+	lights.ask(b.id, tip - way * 0.4, Fx.GLOW[state], 3.0 * last, 6.5)
+	lights.ask(-b.id, p + way * long * 0.4, Fx.GLOW[state], 1.6 * last, 6.0)
+
+
+func _paint_wave(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
+	var state := int(b.state)
+	var way := Vector3(b.vel.x, 0, b.vel.z).normalized()
+	if way == Vector3.ZERO:
+		way = Vector3.FORWARD
+	var half := Forms.wave_half(b)
+	var high := 0.9 + 0.35 * sqrt(b.bulk()) * clampf(b.size - 0.6, 1.0, 1.6)
+	var flat := Basis.looking_at(way, Vector3.UP)
+	_put("wave", Transform3D(flat.scaled_local(Vector3(half, high, 1.0)), Vector3(p.x, 0.0, p.z)), Color(k.age, clampf(0.6 + b.bulk() * 0.1, 0.6, 1.1), state, b.id % 19))
+	_put("ground", Transform3D(flat.scaled_local(Vector3(half * 1.05, 1, 0.9)), Vector3(p.x, 0.024, p.z) - way * 0.5), Color(state, 0.6, 0, b.id % 13))
+	k.owed = minf(k.owed + minf(FLAMES_PER_SECOND / _burning, 100.0) * Fx.density * delta, 8.0)
+	while k.owed >= 1.0:
+		k.owed -= 1.0
+		var x := randf_range(-1.0, 1.0)
+		var top := sqrt(1.0 - x * x) * high
+		var at := Vector3(p.x, 0.0, p.z) + flat * Vector3(x * half, top * randf_range(0.5, 1.0), x * x * 0.75 - 0.35)
+		if randf() < 0.5:
+			fx.puff(at, way * 3.0 + Vector3.UP * 0.8, randf_range(0.4, 0.8), 0.45, Fx.LOOK_OF[state], 0.8 if state != SpellBody.State.WATER else -5.0, 1.0, Vector2(0.9, 0.5))
+		else:
+			fx.streak(at, way * randf_range(4.0, 8.0) + Vector3.UP * randf_range(0.5, 2.5), 0.6, 0.4, Fx.SPARK[state], -7.0, 0.5)
+
+
+func _paint_veil(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
+	var state := int(b.state)
+	var flat := Basis.looking_at(Vector3(b.facing.x, 0, b.facing.z).normalized() if absf(b.facing.x) + absf(b.facing.z) > 0.01 else Vector3.FORWARD, Vector3.UP)
+	var born := clampf(k.age * 4.0, 0.05, 1.0)
+	born += 0.2 * sin(born * PI)
+	var wide := b.breadth()
+	var deep := b.depth()
+	var foot := Vector3(p.x, 0.0, p.z)
+	_put("ground", Transform3D(flat.scaled_local(Vector3(wide + 0.5, 1, deep + 0.5)), foot + Vector3(0, 0.023, 0)), Color(state, 0.9, 0, b.id % 31))
+	if state == SpellBody.State.ICE:
+		var left := clampf(b.bulk() / 4.0, 0.45, 1.0)
+		var n := clampi(roundi(wide / 0.24), 4, 13)
+		for i in n:                                  # tall blades, side by side
+			var x := (i + 0.5) / n * 2.0 - 1.0
+			var odd := sin(i * 12.9 + b.id)
+			var lean := Basis(Vector3.BACK, x * 0.16 + odd * 0.07) * Basis(Vector3.RIGHT, odd * 0.12)
+			var tall := b.tall() * (0.62 + 0.18 * absf(sin(i * 2.4 + b.id))) * born * left * (1.0 - 0.25 * x * x)
+			_put("crystal", Transform3D((flat * lean).scaled_local(Vector3(0.24, tall, 0.24 + deep * 0.4)), foot + flat * Vector3(x * wide, tall * 0.35, odd * deep * 0.35)), Color(0, 1.0, 0, 0))
+		if randf() < delta * 10.0:
+			fx.puff(foot + flat * Vector3(randf_range(-wide, wide), randf_range(0.2, b.tall()), 0), Vector3(0, -0.3, 0), 0.6, 0.9, Fx.Look.FROST)
+		lights.ask(b.id, foot + Vector3(0, 1.0, 0), Fx.GLOW[state], 1.0, 4.5)
+		return
+	var full := clampf(0.35 + b.bulk() * 0.08, 0.35, 1.0)
+	_put("veil", Transform3D(flat.scaled_local(Vector3(wide, b.tall() * 1.25, deep)), foot), Color(k.age, full, state, b.id % 23))
+	if b.size < 1.3:
+		_put("veil", Transform3D(flat.scaled_local(Vector3(wide * 0.55, b.tall() * 1.45, deep * 0.55)), foot), Color(k.age, full * 0.9, state, b.id % 23 + 5))
+	k.owed = minf(k.owed + minf(FLAMES_PER_SECOND / _burning, 80.0) * Fx.density * delta, 8.0)
+	while k.owed >= 1.0:
+		k.owed -= 1.0
+		var a := randf() * TAU
+		var at := foot + flat * Vector3(cos(a) * wide, randf() * 0.5, sin(a) * deep)
+		if randf() < 0.55:
+			fx.puff(at, Vector3(0, randf_range(1.5, 3.0), 0), randf_range(0.4, 0.8), 0.6, Fx.LOOK_OF[state], 1.5 if state != SpellBody.State.WATER else -4.0, 0.3, Vector2(0.9, 0.4))
+		else:
+			fx.streak(at, Vector3(cos(a) * 0.6, randf_range(3.0, 6.0), sin(a) * 0.6), 0.6, 0.5, Fx.SPARK[state], -5.0 if state == SpellBody.State.WATER else 0.0, 0.5)
+	lights.ask(b.id, foot + Vector3(0, b.tall() * 0.6, 0), Fx.GLOW[state], 1.6 * full + 0.5, 6.0)
+
+
+func _paint_spirit(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3, delta: float) -> void:
+	var state := int(b.main_state())
+	if state == SpellBody.State.RAW and not b.kids.is_empty():
+		state = int(b.kids[0].main_state())
+	var s := (0.13 + 0.075 * sqrt(maxf(b.total_mana(), 0.0))) * (0.55 if held else 1.0) * lerpf(1.0, b.size, 0.5) * clampf(k.age * 3.0, 0.2, 1.0)
+	var eye := get_viewport().get_camera_3d()
+	if eye != null and not held:                  # small while it goes past your eyes
+		s *= clampf(eye.global_position.distance_to(p) / 2.8, 0.3, 1.0)
+	var look := b.facing if not held else Vector3(0, 0, -1)
+	k.way = k.way.lerp(look, 1.0 - exp(-10.0 * delta)).normalized()
+	var flat := Basis.looking_at(Vector3(k.way.x, k.way.y * 0.4, k.way.z).normalized(), Vector3.UP) if Vector2(k.way.x, k.way.z).length() > 0.05 else Basis.IDENTITY
+	var fast := clampf(speed.length() / 6.0, 0.0, 1.0) if not held else 0.0
+	var eager := 0.0 if held else clampf(b.throw_clock / Forms.THROW_BEAT, 0.0, 0.95) * (1.0 if b.prey != null else 0.0)
+	var at := p + Vector3(0, sin(k.age * 2.6 + b.id) * 0.07, 0)
+	_put("spirit", Transform3D(flat * Basis(Vector3.RIGHT, -0.25 * fast) * Basis.from_scale(Vector3.ONE * s), at), Color(fast, clampf(b.total_mana() / 3.0, 0.2, 1.0), state, b.id % 40 + eager))
+	for side: float in [-1.0, 1.0]:              # hands that lift before it acts
+		var hand := at + flat * Vector3(side * (1.15 + 0.1 * sin(k.age * 3.0 + side)), -0.25 + 0.7 * eager + 0.12 * sin(k.age * 2.2 + side * 2.0), -0.45 - 0.3 * eager) * s
+		if state == SpellBody.State.ICE:
+			_put("crystal", Transform3D((flat * Basis(Vector3.BACK, side * 0.5)).scaled(Vector3.ONE * s * 0.42), hand), Color(0, 1.0, 0, 0))
+		else:
+			_put("core", Transform3D(flat.scaled(Vector3.ONE * s * (0.22 + 0.10 * eager)), hand), Color(0.6, 1.0, state, b.id % 9 + side))
+	if state == SpellBody.State.ICE:              # and a crown of splinters
+		for i in 5:
+			var a := k.age * 0.8 + TAU * i / 5.0
+			_put("crystal", Transform3D(Basis(Vector3.UP, a).scaled(Vector3(0.16, 0.45, 0.16) * s), at + Vector3(cos(a) * 0.9, 1.15, sin(a) * 0.9) * s), Color(0, 1.0, 0, 0))
+	_shed(state, at - Vector3(0, s * 0.5, 0), s * 0.6, k, true, speed.limit_length(6.0) * 0.4, delta, 2 if held else 1)
+
+
+## Threads of light that wind round the path of something flying.
+func _trail(state: int, p: Vector3, k: Look, fast: float, wide: float) -> void:
+	var long := clampf(minf(fast * 0.30, k.age * fast), 0.0, 3.4)
+	if long < 0.35:
+		return
+	_put("ribbon", Transform3D(k.facing.scaled_local(Vector3(wide, wide, long)), p), Color(long, clampf(fast / 8.0, 0.3, 1.0), state, k.turn * 0.0 + wide * 40.0))
 
 
 ## Ice growing round the feet of something frozen.
@@ -167,37 +348,66 @@ func mark(at: Vector3, r: float) -> void:
 func _paint_body(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3, delta: float) -> void:
 	var fast := speed.length()
 	var tail := 0.0 if held else clampf(fast * 0.24, 0.0, 3.2)
-	var inside: Array[Vector2] = []             # x state, y mana
-	for state in 8:
-		var m := b.mana_in(state)
-		if m > 0.04:
-			inside.append(Vector2(state, m))
-	inside.sort_custom(func(a: Vector2, c: Vector2) -> bool: return a.y > c.y)
-	if _crowd > 24 and inside.size() > 1:
-		inside.resize(1)
-	var total := maxf(b.total_mana(), 0.01)
-	for i in inside.size():
-		var state := int(inside[i].x)
-		var s := k.size
-		var spot := p
-		if inside.size() > 1:                      # different states circle each other
-			var a := k.turn * 3.0 + TAU * i / inside.size()
-			spot += k.facing * Vector3(cos(a), sin(a), 0.0) * k.size * 0.42
-			s *= 0.42 + 0.35 * inside[i].y / total
-		_paint_core(state, spot, s, k, tail, held)
-		_shed(state, spot, s, k, held, speed.limit_length(20.0) * 0.5, delta, inside.size(), b.is_cloud() and not held and k.age > 0.4)
+	var carried := speed.limit_length(20.0) * 0.5
+	var layers := b.layers()
+	layers = layers.filter(func(l: Dictionary) -> bool: return not l.things.is_empty())
+	if layers.is_empty():
+		if b.is_shell:
+			_paint_shells(b, p, k, held, delta)
+		return
+	if _crowd > 24:
+		layers.resize(1)
+	var parts := layers.size()
+	for i in parts:
+		var wall: SpellBody = layers[i].wall
+		var big: SpellBody = layers[i].things[0]
+		var t := wall.pool.temp() if wall != null and wall.pool != null else big.temp()
+		var volts := wall.pool.volts() if wall != null and wall.pool != null else big.volts()
+		for x: SpellBody in layers[i].things:
+			if x.bulk() > big.bulk():
+				big = x
+		var state := int(big.state)
+		var hot := clampf(0.55 + 0.45 * t, 0.6, 1.8) if state == SpellBody.State.FIRE or state == SpellBody.State.PLASMA else 1.0
+		if b.bound() and not held:
+			hot *= 0.7
+		if i == 0:                                 # the heart sits in the middle
+			var s := k.size * (1.0 if parts == 1 else 0.62)
+			_paint_core(state, p, s, k, tail, held, hot)
+			var j := 0
+			for x: SpellBody in layers[0].things:       # and other kinds in the same shell go round it
+				if x.state == big.state or j > 1:
+					continue
+				j += 1
+				var a := k.turn * 3.0 + PI * j
+				_paint_core(x.state, p + k.facing * Vector3(cos(a), sin(a), 0.0) * k.size * 0.6, s * 0.5, k, tail, held, 1.0)
+		else:                                      # a coat is a ring of pieces
+			var pieces := 3 if _crowd <= 10 else 2
+			for j in pieces:
+				var a := k.turn * (2.2 - i * 0.7) + TAU * j / pieces + i
+				var spot := p + k.facing * Vector3(cos(a), sin(a), sin(a * 2.0 + i) * 0.35) * k.size * (0.72 + 0.14 * i)
+				_paint_core(state, spot, k.size * 0.34, k, tail * 0.6, held, hot)
+		_shed(state, p, k.size * (0.8 if parts > 1 else 1.0), k, held, carried, delta, parts, b.is_cloud() and not held and k.age > 0.4)
+		if state in [SpellBody.State.RAW, SpellBody.State.ICE, SpellBody.State.WATER] and volts > 0.35 and randf() < delta * 16.0:
+			var way := fx.any_way()                     # charge waiting for a way out
+			fx.streak(p + way * k.size * 0.7, carried + way * 1.6, 0.35, 0.16, Fx.SPARK[SpellBody.State.BOLT], 0.0, 0.6)
 	if b.is_shell:
 		_paint_shells(b, p, k, held, delta)
+	if not held and _crowd <= 24 and not b.bound():
+		_trail(int(layers[0].things[0].state), p, k, fast, k.size * 1.5)
+	if b.bound() and not held and layers[0].things[0].volts() > 0.35 and not b.is_shell:
+		var way := fx.any_way()                      # it crackles while it waits
+		if randf() < delta * 26.0:
+			fx.streak(p + way * k.size, way * 2.6, 0.5, 0.14, Fx.SPARK[SpellBody.State.BOLT], 0.0, 0.4)
 
 
-func _paint_core(state: int, at: Vector3, s: float, k: Look, tail: float, held: bool) -> void:
+func _paint_core(state: int, at: Vector3, s: float, k: Look, tail: float, held: bool, hot := 1.0) -> void:
 	if state == SpellBody.State.ICE:
 		var turned := k.facing * Basis(Vector3.BACK, k.turn * 1.4) * Basis(Vector3.RIGHT, 0.5)
 		_put("crystal", Transform3D(turned.scaled(Vector3.ONE * s * 1.15), at), Color(0, 1.0, 0, 0))
 		return
-	var bright := 0.75 if state == SpellBody.State.RAW else 1.0
+	var bright := 0.75 if state == SpellBody.State.RAW else hot
 	var shrink := 0.78 if state == SpellBody.State.RAW else 1.0
-	_put("core", Transform3D(k.facing.scaled(Vector3.ONE * s * shrink), at), Color(tail if state != SpellBody.State.RAW else tail * 0.5, bright, state, at.x * 0.0 + s))
+	_put("core", Transform3D(k.facing.scaled(Vector3.ONE * s * shrink), at), Color(tail if state != SpellBody.State.RAW else tail * 0.5, bright, state, s))
 
 
 ## Flames, mist and sparks that fall off a spell. The total is shared, so ten
@@ -267,15 +477,15 @@ func _paint_shells(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) 
 func _paint_whirl(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -> void:
 	var state := int(b.state)
 	var reach := b.reach()
-	var high := (1.0 + 0.28 * sqrt(b.mana) + 0.35 * absf(b.spin)) * 1.9
-	var solid := clampf(0.45 + b.mana * 0.06, 0.45, 1.0)
+	var high := (1.0 + 0.28 * sqrt(b.bulk()) + 0.35 * absf(b.spin)) * 1.9
+	var solid := clampf(0.45 + b.bulk() * 0.06, 0.45, 1.0)
 	if held:
 		var small := 0.30 / maxf(reach, 0.3) * clampf(k.age * 5.0, 0.2, 1.0) * (0.75 if _crowd > 8 else 1.0)
 		_put("funnel", Transform3D(Basis.from_scale(Vector3(reach * small, 0.62, reach * small)), p - Vector3(0, 0.28, 0)), Color(b.spin, solid, state, b.id % 23))
 		_shed(state, p, k.size * 0.7, k, true, Vector3.ZERO, delta, 1)
 		return
-	var grown := clampf(k.age * 2.2, 0.15, 1.0)
-	_put("funnel", Transform3D(Basis.from_scale(Vector3(reach * grown, high * grown, reach * grown)), Vector3(p.x, 0.0 if not b.orbits else p.y - 0.6, p.z)), Color(b.spin, solid, state, b.id % 23))
+	var grown := clampf(k.age * 1.5, 0.12, 1.0)
+	_put("funnel", Transform3D(Basis.from_scale(Vector3(reach * grown, high * grown, reach * grown)), Vector3(p.x, 0.0, p.z)), Color(b.spin, solid, state, b.id % 23))
 	_put("ground", Transform3D(Basis.from_scale(Vector3(reach, 1, reach) * 0.9 * grown), Vector3(p.x, 0.025, p.z)), Color(state, 0.55, 0, b.id % 13))
 	# Things thrown round by the wind
 	k.owed = minf(k.owed + minf(FLAMES_PER_SECOND / _burning, 110.0) * Fx.density * delta, 8.0)
@@ -296,7 +506,7 @@ func _paint_whirl(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -
 func _paint_patch(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 	var r := b.reach() * clampf(k.age * 3.0 + 0.2, 0.0, 1.0)
 	var state := int(b.state)
-	_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r) * 1.15), Vector3(p.x, 0.022 + b.id % 7 * 0.0015, p.z)), Color(state, clampf(b.mana, 0.25, 1.0), 0, b.id % 31))
+	_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r) * 1.15), Vector3(p.x, 0.022 + b.id % 7 * 0.0015, p.z)), Color(state, clampf(b.bulk(), 0.25, 1.0), 0, b.id % 31))
 	if state == SpellBody.State.ICE:
 		for i in 5:                                # a ring of ice teeth
 			var a := i * 2.4 + b.id
@@ -336,23 +546,30 @@ func _trickle_in(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) ->
 	fx.streak(p + d * r, -d * r * 2.6, 0.55 if held else 1.1, 0.34, Color(1.6, 0.8, 3.2))
 
 
+## What a loose thing carries, going round inside it until it is let go.
+func _paint_held(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -> void:
+	var ring := 0.34 if held else (b.reach() * 0.55 if b.is_field() else k.size * 1.1)
+	var middle := p + Vector3(0, 0.0 if held or not b.is_field() else 1.2, 0)
+	for i in mini(b.kids.size(), 4):
+		var kid := b.kids[i]
+		var a := k.age * (2.6 + absf(b.spin)) + TAU * i / mini(b.kids.size(), 4)
+		var s := radius_of(kid.total_mana()) * (0.6 if held else 0.95)
+		var at := middle + Vector3(cos(a), sin(a * 1.7) * 0.25, sin(a)) * ring
+		_paint_core(int(kid.main_state()), at, s, k, 0.0, held)
+		if kid.is_shell:
+			_put("shell", Transform3D(Basis.from_scale(Vector3.ONE * (s * 1.22 + 0.03)), at), Color(kid.stress(), 0.8, 1.0, 1.0 if kid.holes > 0 else 0.0))
+
+
 ## Every word that changed this body, as a bead circling it.
 func _paint_beads(b: SpellBody, p: Vector3, k: Look, held: bool) -> void:
 	var words: Array[int] = []
-	for i in int(b.seek): words.append(Words.Id.SEEK)
-	for i in int(b.pull): words.append(Words.Id.PULL)
+	for i in b.pull: words.append(Words.Id.PULL)
 	for i in b.holes: words.append(Words.Id.PIERCE)
-	for i in ceili(b.bounce_time): words.append(Words.Id.DELAY)
-	if b.senses: words.append(Words.Id.SENSE)
-	if b.drinks: words.append(Words.Id.DRINK)
-	if b.orbits: words.append(Words.Id.ORBIT)
 	if b.roots: words.append(Words.Id.ROOT)
-	elif b.falls: words.append(Words.Id.LIFT)
 	if b.is_shell:
 		for i in int(absf(b.spin)): words.append(Words.Id.SPIN)
-	if b.size > 1.1: words.append(Words.Id.WIDEN)
-	if b.tempo < 0.9: words.append(Words.Id.SLOW)
-	elif b.tempo > 1.1: words.append(Words.Id.HASTE)
+	if held:
+		for i in b.pushed + b.rise: words.append(Words.Id.PUSH)
 	if words.is_empty():
 		return
 	var r := k.size * 1.35 + (0.20 if held else 0.26)
@@ -413,6 +630,104 @@ func _crystal() -> ArrayMesh:
 
 
 ## Radius 1 at the top, narrow at the foot, one unit high. Two layers deep.
+## Shows every shape once, out of sight, so no shader has to load in a fight.
+func warm_up(at: Vector3) -> void:
+	for key: String in _multi:
+		_put(key, Transform3D(Basis.from_scale(Vector3.ONE * 0.02), at), Color(1, 1, 1, 0))
+
+
+## An open tube from the origin along `way`, one metre long and wide `r`.
+func _tube(r: float, way: Vector3, sides: int, rows: int) -> ArrayMesh:
+	var x := Vector3.RIGHT
+	var z := way.cross(x).normalized()
+	return _grid(sides, rows, func(u: float, v: float) -> Array:
+		var a := u * TAU
+		var out := x * cos(a) + z * sin(a)
+		return [out * r + way * v, out])
+
+
+## The crest of a wave: x across from -1 to 1, y up from 0 to 1.
+func _sheet() -> ArrayMesh:
+	return _grid(26, 9, func(u: float, v: float) -> Array: return [Vector3(u * 2.0 - 1.0, v, 0.0), Vector3.BACK])
+
+
+## A round pane that bulges away from its mage.
+func _pane() -> ArrayMesh:
+	return _grid(48, 10, func(u: float, v: float) -> Array:
+		var a := u * TAU
+		return [Vector3(cos(a) * v, sin(a) * v, -0.16 * (1.0 - v * v)), Vector3.FORWARD])
+
+
+## Two flat strips. The shader winds them.
+func _threads() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var parts := 34
+	for which in 2:
+		var base := v.size()
+		for i in parts + 1:
+			for side in 2:
+				v.append(Vector3(0, side, i / float(parts)))
+				uv.append(Vector2(i / float(parts), side))
+				uv2.append(Vector2(which, 0))
+		for i in parts:
+			var a := base + i * 2
+			idx.append_array([a, a + 1, a + 2, a + 2, a + 1, a + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+
+## A hooded drop with a long tail.
+func _hood() -> ArrayMesh:
+	var line: Array[Vector2] = [Vector2(0.0, 1.35), Vector2(0.10, 1.12), Vector2(0.26, 0.90), Vector2(0.47, 0.66), Vector2(0.60, 0.40), Vector2(0.64, 0.15),
+		Vector2(0.60, -0.12), Vector2(0.52, -0.40), Vector2(0.42, -0.70), Vector2(0.30, -1.02), Vector2(0.17, -1.35), Vector2(0.0, -1.7)]
+	var last := line.size() - 1
+	return _grid(20, 22, func(u: float, v: float) -> Array:
+		var at := v * last
+		var i := mini(int(at), last - 1)
+		var p := line[i].lerp(line[i + 1], at - i)
+		var slope := line[i + 1] - line[i]
+		var a := -u * TAU
+		return [Vector3(cos(a) * p.x, p.y, sin(a) * p.x), Vector3(cos(a) * -slope.y, slope.x, sin(a) * -slope.y).normalized()])
+
+
+## `place` gives a position and a normal for u and v from 0 to 1.
+func _grid(across: int, up: int, place: Callable) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for r in up + 1:
+		for s in across + 1:
+			var at: Array = place.call(s / float(across), r / float(up))
+			v.append(at[0])
+			n.append(at[1])
+			uv.append(Vector2(s / float(across), r / float(up)))
+	for r in up:
+		for s in across:
+			var a := r * (across + 1) + s
+			var b := a + across + 1
+			idx.append_array([a, b, a + 1, a + 1, b, b + 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+
 func _funnel() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()

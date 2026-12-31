@@ -12,6 +12,9 @@ uniform float rim = 0.7;
 
 global uniform vec4 blast_wind;          // xyz where, w strength
 
+instance uniform vec4 flash : source_color = vec4(1.0, 0.5, 0.2, 0.0);
+instance uniform vec4 dye : source_color = vec4(0.6, 0.1, 0.1, 0.0);     // colours a mage's clothes
+
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float free = COLOR.a;
@@ -23,9 +26,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	vec3 c = mix(COLOR.rgb, dye.rgb * (0.25 + 1.6 * dot(COLOR.rgb, vec3(0.3, 0.5, 0.2))), dye.a);
+	ALBEDO = c;
 	SPECULAR = 0.0;
-	EMISSION = COLOR.rgb * sky_tint * fill;
+	EMISSION = c * sky_tint * fill + flash.rgb * flash.a;
 }
 
 void light() {

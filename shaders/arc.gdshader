@@ -31,7 +31,8 @@ void vertex() {
 	vec3 p = point(along);
 	vec3 d = point(min(along + 0.02, 1.0)) - point(max(along - 0.02, 0.0));
 	vec3 side = normalize(cross(d + vec3(0.0001), CAMERA_POSITION_WORLD - p));
-	p += side * across * width * (1.0 - progress * 0.7);
+	float near = clamp(distance(p, CAMERA_POSITION_WORLD) / 4.5, 0.15, 1.0);      // not a wall of light in your eyes
+	p += side * across * width * near * (1.0 - progress * 0.7);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 }
 

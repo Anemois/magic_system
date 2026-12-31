@@ -3,7 +3,7 @@ extends Control
 ## The settings. Drag a slider, click a choice, or use the arrow keys. The page
 ## stays on the right, so you can see what the camera settings do.
 
-signal quit_game
+signal leave
 signal resumed
 
 const INK := Color("2a1838")
@@ -188,7 +188,7 @@ func _draw() -> void:
 		_button("For the right hand", Rect2(p.position.x + 532, foot, 196, 46), _use_hand.bind(true))
 	else:
 		_button("Reset this page", Rect2(p.position.x + 290, foot, 226, 46), func() -> void: settings.reset(tab))
-	_button("Quit game", Rect2(p.end.x - 38 - 160, foot, 160, 46), func() -> void: quit_game.emit())
+	_button("First page", Rect2(p.end.x - 38 - 160, foot, 160, 46), func() -> void: leave.emit())
 
 
 func _use_hand(right: bool) -> void:
@@ -234,10 +234,10 @@ func _draw_keys(p: Rect2) -> void:
 	var from := p.position + Vector2(38, 160)
 	_write(_text, p.position + Vector2(40, 132), _message if _message != "" else "Click a word, then press a key or an extra mouse button. Whatever was there trades places.", 24, RUBRIC if _message != "" else Color(INK, 0.8))
 	for i in Words.COUNT:
-		var at := from + Vector2(i % 6 * (TILE.x + 10) + (i / 6) * 4.0, (i / 6) * (TILE.y + 10))
+		var at := from + Vector2(i % 4 * (TILE.x + 10) + (i / 4) * 12.0, (i / 4) * (TILE.y + 10))
 		var word: int = book.words[i]
 		_draw_key(Rect2(at, TILE), Words.NAMES[word], Spellbook.key_label(book.keys[i]), Words.COLORS[word], _picked.get("word", -1) == word, _wait_for_key.bind({word = word}, Words.NAMES[word]))
-	from.y += 4 * (TILE.y + 10) + 26
+	from.y += 3 * (TILE.y + 10) + 26
 	_write(_display, from + Vector2(0, 24), "Everything else", 32, RUBRIC)
 	from.y += 42
 	var n := 0
@@ -245,8 +245,8 @@ func _draw_keys(p: Rect2) -> void:
 		var at := from + Vector2(n % 4 * 226.0, (n / 4) * (TILE.y + 10))
 		_draw_key(Rect2(at, Vector2(214, TILE.y)), Spellbook.ACTION_NAMES[a], Spellbook.key_label(book.actions[a]), SHADE, _picked.get("action", "") == a, _wait_for_key.bind({action = a}, Spellbook.ACTION_NAMES[a]))
 		n += 1
-	from.y += 2 * (TILE.y + 10) + 30
-	for line: String in ["Ctrl with a saved spell's key keeps your last cast there.", "Fixed keys: Esc settings, - and = aiming speed, F1 to F4 and F11 picture."]:
+	from.y += ceili(n / 4.0) * (TILE.y + 10) + 30
+	for line: String in ["The words you made have their keys in the spellbook, under My words.", "Fixed keys: Esc settings, - and = aiming speed, F1 to F4 and F11 picture."]:
 		_write(_text, from, line, 24, Color(INK, 0.8))
 		from.y += 30
 

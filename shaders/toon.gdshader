@@ -13,6 +13,7 @@ uniform float glow_boost = 3.0;
 global uniform vec4 open_view;           // xz the mage, w 1 when the camera is up high, y the same for columns
 
 instance uniform vec4 flash : source_color = vec4(1.0, 0.5, 0.2, 0.0);
+instance uniform vec4 dye : source_color = vec4(0.6, 0.1, 0.1, 0.0);     // colours a mage's clothes
 
 // From up high the hall makes way: UV.x says how (HallPlan.Part), UV2 where a
 // column stands. Shadows stay as they were, so the light does not jump.
@@ -37,11 +38,12 @@ void vertex() {
 
 void fragment() {
 	vec3 world_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	ALBEDO = COLOR.rgb;
+	vec3 c = mix(COLOR.rgb, dye.rgb * (0.25 + 1.6 * dot(COLOR.rgb, vec3(0.3, 0.5, 0.2))), dye.a * (1.0 - COLOR.a));
+	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec3 ambient = mix(ground_tint, sky_tint, steps_of(world_n.y * 0.5 + 0.5, 3.0));
-	EMISSION = COLOR.rgb * ambient * fill + COLOR.rgb * COLOR.a * glow_boost + flash.rgb * flash.a;
+	EMISSION = c * ambient * fill + COLOR.rgb * COLOR.a * glow_boost + flash.rgb * flash.a;
 }
 
 void light() {

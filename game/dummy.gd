@@ -13,7 +13,6 @@ var _flash := 0.0
 var _hue := Color(1.0, 0.85, 0.5)
 var _yaw := 0.0
 var _was_high := false
-var _owed := 0.0
 var _helmet_speed := Vector3.ZERO
 var _helmet_spin := Vector3.ZERO
 var _helmet_time := -1.0
@@ -29,8 +28,6 @@ func _ready() -> void:
 
 func hit(power: float, from: Vector3, state: SpellBody.State, slow: bool) -> void:
 	_hue = Fx.GLOW[state].lerp(Color.WHITE, 0.3)
-	if state == SpellBody.State.FIRE:
-		burning = maxf(burning, 0.7 + minf(power, 12.0) * 0.22)
 	if slow:                                    # a whirl or burning ground: no jolt
 		_flash = maxf(_flash, 0.3)
 		return
@@ -65,31 +62,14 @@ func _process(delta: float) -> void:
 	helmet.visible = true
 
 	_flash = move_toward(_flash, 0.0, delta * 4.0)
-	burning = move_toward(burning, 0.0, delta)
-	if target != null:
-		burning = maxf(burning, minf(target.burning, 1.0))      # what the rules say, not only the last hit
-	if burning > 0.0 and fx != null:
-		_owed += delta * 26.0 * Fx.density
-		while _owed >= 1.0:
-			_owed -= 1.0
-			var spot := Vector3(randf_range(-0.34, 0.34), randf_range(0.5, 1.7), randf_range(-0.2, 0.34))
-			fx.puff(pivot.global_transform * spot, Vector3(0, 0.6, 0), randf_range(0.30, 0.62), 0.55, Fx.Look.FLAME, 2.6, 0.0, Vector2(0.9, 0.3))
-	var frozen := target != null and target.frozen > 0.0
-	var wet := target != null and target.wet > 0.0 and not frozen
-	var glow := maxf(_flash, minf(burning, 1.0) * 0.22)
-	var c := _hue.lerp(Color(1.0, 0.45, 0.16), 0.0 if _flash > 0.1 else 1.0)
-	if wet and _flash <= 0.1 and burning <= 0.0:
-		c = Color(0.08, 0.36, 0.95)
-		glow = maxf(glow, minf(target.wet, 1.0) * 0.30)
-	if wet and fx != null and randf() < delta * 14.0:              # dripping
-		fx.streak(position + Vector3(randf_range(-0.45, 0.45), randf_range(0.5, 1.7), randf_range(-0.1, 0.4)), Vector3.ZERO, 0.35, 0.5, Fx.SPARK[5], -9.0)
-	if frozen:
-		c = Color(0.25, 0.75, 1.0)
-		glow = maxf(glow, minf(target.frozen, 1.0) * 0.55)
-	body.set_instance_shader_parameter("flash", Color(c, glow))
-	helmet.set_instance_shader_parameter("flash", Color(c, glow * 0.6))
-	if frozen and fx != null and randf() < delta * 9.0:
-		fx.puff(position + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.6), 0.3), Vector3(0, -0.2, 0), 0.4, 0.8, Fx.Look.FROST)
+	burning = target.burning if target != null else 0.0
+	var glow := Color(1, 1, 1, 0)
+	if target != null and fx != null:
+		glow = fx.wear(target, pivot.global_transform, delta)
+	if _flash > maxf(glow.a, 0.1):
+		glow = Color(_hue, _flash)
+	body.set_instance_shader_parameter("flash", glow)
+	helmet.set_instance_shader_parameter("flash", Color(glow, glow.a * 0.6))
 
 	if _helmet_time >= 0.0:
 		_helmet_time += delta

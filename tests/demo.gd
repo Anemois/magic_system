@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays a set scene for recording a preview, for example:
-## godot -s tests/demo.gd --write-movie out/f.png --fixed-fps 30 --quit-after 900 -- --scene=tour
+## godot -s tests/demo.gd --write-movie out/f.png --fixed-fps 30 --quit-after 900 -- --scene=forms
 
 var game: Node3D
 
@@ -16,7 +16,7 @@ func _run() -> void:
 	game.hud.hide_hint()
 	game.hud._hint = 0.0
 	game.hud.draw_cursor = true
-	var scene := "tour"
+	var scene := "forms"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scene="):
 			scene = a.trim_prefix("--scene=")
@@ -94,125 +94,351 @@ func _views() -> void:
 		await _wait(0.4)
 
 
-func _tour() -> void:
-	await _wait(0.4)
-	_cast("GGKSSP", 0.34)                        # weave while saying a fireball
-	await _walk(Vector3(-4.0, 0, 10.0))
-	await _wait(0.75)
-	await _walk(Vector3(1.5, 0, 8.6))
-	await _wait(0.85)
-	await _walk(Vector3(4.5, 0, 11.0))
-	await _shoot(0, 0.5)
-	await _wait(1.5)
-	_cast("GGKUOP", 0.34)                        # tornado at the three in the middle
-	await _walk(Vector3(5.8, 0, 6.0))
-	await _wait(0.9)
-	await _walk(Vector3(2.0, 0, 9.5))
-	await _wait(0.6)
-	await _shoot(1, 0.45)
-	await _wait(3.4)
-	await _point(Vector3(-6.0, 0, 9.0), 0.25)       # dash, then lightning
-	game.player.dash()
-	await _wait(0.5)
-	_cast("GGGZSP", 0.32)
-	await _wait(0.4)
-	await _walk(Vector3(-5.0, 0, 3.5))
-	await _wait(1.6)
-	await _shoot(2, 0.45)
-	await _wait(2.2)
-	_cast("GGKSBLPXX", 0.34)                     # meteors
-	await _walk(Vector3(-2.0, 0, 5.0))
-	await _wait(2.4)
-	await _shoot(5, 0.5)
-	await _wait(3.5)
-
-
-## Things meeting things: soak and shock, freeze and break, a storm, and plasma.
-func _reactions() -> void:
-	game.me.pos = Vector3(0, 0, 7.0)
-	game.rig.follow = game.me.pos
-	await _wait(0.4)
-	_cast("GGFKSBP", 0.33)                       # water: soaked, and a puddle
-	await _wait(2.3)
-	await _shoot(0, 0.45)
-	await _wait(1.3)
-	_cast("GGZSBP", 0.33)                        # lightning into the puddle
-	await _walk(Vector3(3.0, 0, 6.0))
-	await _wait(1.7)
-	await _shoot(0, 0.45)
-	await _wait(2.4)
-	_cast("GGFSBP", 0.33)                        # ice on the soaked one
-	await _walk(Vector3(-2.0, 0, 6.5))
-	await _wait(1.7)
-	await _shoot(0, 0.45)
-	await _wait(1.0)
-	_cast("GGZSBP", 0.30)                        # and lightning while it is frozen
-	await _wait(1.8)
-	await _shoot(0, 0.4)
-	await _wait(1.8)
-	game._open_page(game.options)
-	game.options._open("Camera")
-	await _wait(0.7)
-	game.options.nudge("aim_view", 1)
-	await _wait(0.9)
-	game._close_pages()
-	await _wait(0.4)
-	_cast("GGFKZSBP", 0.42)                      # a storm, in first person
-	await _walk(Vector3(1.0, 0, 8.0))
-	await _wait(3.1)
-	await _shoot(1, 0.6)
-	await _wait(3.6)
-	_cast("GGBKZSSP", 0.33)                      # plasma
-	await _wait(2.6)
-	await _shoot(2, 0.5)
-	await _wait(2.6)
-	game.settings.put("quick", 1, false)         # quick clicks from up high
-	_cast("GGKSBP", 0.33)
-	await _walk(Vector3(-2.0, 0, 7.0))
-	await _wait(1.7)
-	await _point(game.sim.targets[0].center(), 0.25)
-	game.player.press_aim()
-	await _wait(0.06)
-	game.player.let_go()
-	await _wait(2.4)
-
-
-## Every page, then the other ways to aim, one picture each.
+## The pages of the book, with something in them.
 func _pages() -> void:
-	for name: String in ["Steam", "Plasma", "Douse", "Shatter", "Live water", "Conduct", "Break", "Put out", "Clash", "Grow", "Rain", "Storm"]:
-		game.book.found.append(name)
+	for x: Array in [["GGKSGFFSP", "Cinder Egg", ["Melts", "Boils", "Bursts"], 14.2], ["GZZSGFSP", "", ["Spark", "Ignites", "Melts"], 6.1],
+			["GGFKZSSP", "Bottled Monday", ["Boils", "Conducts", "Dries"], 11.6], ["GFFSGKKKSP", "", ["Melts", "Breaks inside", "Boils", "Bursts"], 8.8]]:
+		var gaps: Array[float] = []
+		for i in x[0].length(): gaps.append(0.45 if i % 3 else 0.38)
+		var story: Array[String] = []
+		story.assign(x[2])
+		game.book.finds.append({name = x[1], spell = x[0], gaps = gaps, story = story, power = x[3]})
+	await _wait(0.4)
 	game._open_page(game.page)
-	game.page.reactions = true
-	await _wait(0.6)
-	game._open_page(game.options)
-	for tab: String in Settings.TABS:
-		game.options._open(tab)
-		game.options.active = {"Mouse": "aim_speed", "Camera": "quick", "Sound": "volume", "Picture": "quality", "Keys": ""}[tab]
-		await _wait(0.6)
-	game.options._open("Camera")
-	game.options.active = "shoulder_fov"
+	for tab: int in [BookPage.WORDS, BookPage.OWN, BookPage.REACTIONS, BookPage.LAWS]:
+		game.page._open(tab)
+		if tab == BookPage.OWN:
+			game.page.show_own(game.book.own[-1].id)
+		await _wait(0.4)
+	game.page.show_own(game.book.own[-1].id, true)
+	await _wait(0.4)
+
+
+## Any spells, one after another, said at once: --scene=try --spells=GGKJPP,GGFKP
+func _try() -> void:
+	var spells := "GGKJPP"
+	var seconds := 2.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--spells="):
+			spells = a.trim_prefix("--spells=")
+		elif a.begins_with("--each="):
+			seconds = float(a.trim_prefix("--each="))
+	game.player.place(Vector3(0, 0, 9.0), 0.0)
+	await _wait(0.3)
+	for spell in spells.split(","):
+		_at_once(spell)
+		game.sim.release()
+		await _wait(seconds)
+
+
+func _at_once(spell: String, who := 0) -> void:
+	for letter in spell:
+		game.sim.say(Words.from_letter(letter), who)
+		game.sim.casters[who].heat = 0
+		game.sim.casters[who].chill = 0
+
+
+# --- a duel ------------------------------------------------------------------
+
+const DUEL_SPELLS: Array[String] = ["GKSP", "GGZVOX", "GGFKP", "GGKJPP", "GGKSJV", "GGZSSP", "GGFRPP", "GKSXGKOP", "GKSVP", "GFSP", "GGKOP"]
+
+## Plays a duel through the player's own controls: steering, looking, words and
+## the left button. --level=2 --luck=5 --seconds=60 --high=1
+func _duel() -> void:
+	var level := 1
+	var luck := 5
+	if "--high=1" in OS.get_cmdline_user_args():
+		game.settings.put("style", 0, false)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--level="): level = int(a.trim_prefix("--level="))
+		if a.begins_with("--luck="): luck = int(a.trim_prefix("--luck="))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = luck
+	game.start_duel(level, luck)
+	var p: Player = game.player
+	var plan := ""
+	var said := 0
+	var next: float = game.now() + 3.4
+	var pick := 0
+	var turn_at := 0.0
+	var wish := Vector2.ZERO
+	var guarding: SpellBody = null
+	var met := {}
+	while true:
+		await process_frame
+		if game.duel == null or not game.duel.fighting():
+			plan = ""
+			said = 0
+			next = game.now() + 0.4
+			p.stand()
+			guarding = null
+			_look_at_rival(p, 0.12)
+			continue
+		var delta: float = game.get_process_delta_time()
+		_look_at_rival(p, 1.0 - exp(-7.0 * delta))
+		if game.now() > turn_at:                      # somewhere else, near the edge
+			turn_at = game.now() + rng.randf_range(0.7, 1.5)
+			var apart: float = game.me.pos.distance_to(game.rival.me.pos)
+			wish = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 0.1) if apart > 9.0 else rng.randf_range(-0.2, 0.9))
+			p.walk_way = Basis(Vector3.UP, game.rig.yaw) * Vector3(wish.x, 0, wish.y).limit_length(1.0)      # as if just drawn
+		if game.me.drop:
+			plan = ""
+			next = game.now() + 0.6
+			continue
+		for b: SpellBody in game.sim.world:           # a shield before what comes flying
+			if b.caster != 1 or b.planted or b.bound() or b.is_field() or b.streams or met.has(b.id) or not game.me.hand.is_empty():
+				continue
+			var to: Vector3 = game.me.pos + Vector3(0, Shield.HIGH, 0) - b.pos
+			if b.vel.length() > 3.0 and to.normalized().dot(b.vel.normalized()) > 0.95 and to.length() < b.vel.length() * 0.62:
+				met[b.id] = true
+				guarding = b if rng.randf() < 0.85 else null
+		if guarding != null:
+			if guarding.dead or guarding.opened or not game.sim.world.has(guarding):
+				guarding = null
+				next = maxf(next, game.now() + 0.15)
+			else:
+				_look_at(p, guarding.pos)
+				var s: Shield = game.me.shield
+				if game.now() >= next:
+					var word: int = Words.Id.SHELL if s == null else (Words.Id.PULL if s.health < Shield.force_of(guarding) * 1.1 and s.focus < Shield.MOST else -1)
+					if word >= 0 and game.me.heat + game.sim.cost(word) <= game.me.limit():
+						game._say(word)
+						next = game.now() + 0.11
+				continue
+		if game.now() < next:
+			continue
+		if plan == "":
+			plan = DUEL_SPELLS[pick % DUEL_SPELLS.size()]
+			pick += 1
+			said = 0
+		elif said < plan.length():
+			var word := Words.from_letter(plan[said])
+			if game.me.heat + game.sim.cost(word) > game.me.limit():
+				continue
+			game._say(word)
+			said += 1
+			next = game.now() + 0.30
+		else:
+			plan = ""
+			if not game.me.hand.is_empty():
+				p.press_aim()
+				await process_frame
+				p.let_go()
+			next = game.now() + (1.0 if pick % 3 else 0.5)
+
+
+func _look_at_rival(p: Player, share: float) -> void:
+	var eye: Vector3 = game.rig.camera.global_position
+	var to: Vector3 = game.rival.me.pos + Vector3(0, 1.2, 0) - eye
+	game.rig.yaw = lerp_angle(game.rig.yaw, atan2(-to.x, -to.z), share)
+	game.rig.pitch = lerpf(game.rig.pitch, atan2(to.y, Vector2(to.x, to.z).length()), share)
+
+
+## What sticks to you, and pools that bend time.
+func _states() -> void:
+	game.start_duel(1, 3)
+	await _wait(3.2)
+	game.rival.awake = false
+	game._run_duel(0.0)
+	var b: Target = game.me.body
+	game.duel.phase = Duel.Phase.PAUSE
+	game.duel.until = 99.0
+	game.player.held = false
+	b.temp = 2.0
 	await _wait(0.8)
-	game._close_pages()
-	game.settings.put("aim_view", 1, false)
-	_cast("GGKSP", 0.3)
-	await _wait(2.0)
-	await _shoot(0, 0.8)
+	b.temp = -2.0
+	b.water = 1.0
+	await _wait(0.8)
+	b.temp = 0.0
+	b.water = 1.2
+	b.health = 6.0
+	game._show_my_hurt({power = 6.0, from = game.me.pos + Vector3(3, 1, 1), slow = false})
+	await _wait(0.8)
+	b.health = 25.0
+	b.water = 0.0
+	for spell: String in ["GGGVVRP", "GGGFVVOR"]:
+		_at_once(spell)
+		game.sim.release()
+		await _wait(1.4)
+	_at_once("GKKSGFS")
 	await _wait(1.0)
-	game.settings.put("aim_view", 2, false)
-	_cast("GGZSP", 0.3)
-	await _wait(1.9)
-	await _point(game.sim.targets[1].center(), 0.3)
-	game.player.press_aim()
+	b.health = 0.0
+	await _wait(0.8)
+
+
+func _starting() -> void:
+	game._open_start("Magic Duel", "")
 	await _wait(0.6)
-	game.player.let_go()
-	await _wait(1.5)
+	game.start.last_level = 2
+	game._open_start("You win", "2 to 1 against the Adept.")
 
 
-func _storm() -> void:
-	game.me.pos = Vector3(0, 0, 7.0)
-	game.rig.follow = game.me.pos
-	await _wait(0.2)
-	_cast("GGFKZSBP", 0.42)
-	await _wait(3.7)
-	await _shoot(1, 0.3)
+## A trainer throws and the shield meets it, wide, then small, then too late.
+func _shields() -> void:
+	game.start_practice(true)
+	var p: Player = game.player
+	p.place(Vector3(0, 0, 12.0), 0.0)
+	game.trainer._next = 1e9
+	var foe: Caster = game.foe
+	for x: Array in [["GKSP", "S", 0.45], ["GGKSP", "SV", 0.42], ["GGGKSSP", "SVV", 0.5], ["GGGKSSP", "S", 0.45], ["GGGKSSP", "SVVV", 0.6]]:
+		foe.cast_id = game._new_cast()
+		_at_once(x[0], 1)
+		await _wait(0.5)
+		foe.aim = (game.me.pos + Vector3(0, 1.2, 0) - foe.hand_pos()).normalized()
+		game.sim.release(1)
+		await process_frame
+		var b: SpellBody = game.sim.world[-1]
+		game.me.heat = 0
+		var said := 0
+		var next := 0.0
+		var until: float = game._movie_time + 3.0
+		while game._movie_time < until:
+			await process_frame
+			_look_at(p, b.pos if game.sim.world.has(b) else foe.pos + Vector3(0, 1.2, 0))
+			var d: float = b.pos.distance_to(game.me.pos + Vector3(0, 1.3, 0)) - Shield.AWAY
+			if said < x[1].length() and d < b.vel.length() * x[2] and game._movie_time >= next:
+				game._say(Words.from_letter(x[1][said]))
+				said += 1
+				next = game._movie_time + 0.11
+
+
+## Walking with an arrow: draw it, let go, look round, draw another.
+func _arrow() -> void:
+	var p: Player = game.player
+	p.place(Vector3(0, 0, 12.0), 0.0)
+	await _wait(0.5)
+	for x: Array in [[Vector2(0.75, -0.6), 0.9], [Vector2(-0.95, 0.05), -0.8], [Vector2.ZERO, 0.0]]:
+		p.press_walk(true)
+		await _wait(0.1)
+		var drawn := Vector2.ZERO
+		while drawn.distance_to(x[0]) > 0.02:
+			var by: Vector2 = (x[0] - drawn).limit_length(game.get_process_delta_time() * 4.0)
+			drawn += by
+			p.move_mouse(Vector2.ZERO, by * p.arrow_pixels())
+			await process_frame
+		await _wait(0.15)
+		p.press_walk(false)
+		await _wait(0.5)
+		var until: float = game._movie_time + 1.3
+		while game._movie_time < until:
+			p.move_mouse(Vector2.ZERO, Vector2(-x[1] / 1.3 * game.get_process_delta_time() / Player.AIM_SPEED, 0))
+			await process_frame
+
+
+## The shapes of loose magic, said word by word in first person while walking.
+func _forms() -> void:
+	var p: Player = game.player
+	p.place(Vector3(-1.0, 0, 11.0), 0.0)
+	await _wait(0.4)
+	for x: Array in [["GGKJPP", 0, Vector2(500, -60), 1.5], ["GGZVOX", 1, Vector2(-420, -300), 3.0], ["GGKSJV", 2, Vector2(330, 60), 3.2], ["GGFKP", 0, Vector2(-300, 30), 1.9], ["GGFRPP", 1, Vector2(120, 200), 1.6]]:
+		var at: float = game._movie_time
+		var i := 0
+		var spell: String = x[0]
+		while i < spell.length():
+			_walk_by(p, x[2] / 500.0)
+			_look_at(p, game.sim.targets[x[1]].center())
+			if game._movie_time >= at and game.me.heat + game.sim.cost(Words.from_letter(spell[i])) <= game.me.limit():
+				game._say(Words.from_letter(spell[i]))
+				at = game._movie_time + 0.27
+				i += 1
+			await process_frame
+		var until: float = game._movie_time + 0.3
+		while game._movie_time < until:
+			_look_at(p, game.sim.targets[x[1]].center())
+			await process_frame
+		p.press_aim()
+		await process_frame
+		p.let_go()
+		until = game._movie_time + x[3]
+		while game._movie_time < until:
+			_walk_by(p, x[2] / 800.0)
+			_look_at(p, game.sim.targets[x[1]].center())
+			if spell == "GGZVOX" and until - game._movie_time < 0.7 and game.me.hand.is_empty() and game.sim.world.any(func(b: SpellBody) -> bool: return b.circles() and b.charge > 0.5):
+				p.press_aim()                          # all the charge at once
+				await process_frame
+				p.let_go()
+			await process_frame
+
+
+func _walk_by(p: Player, wish: Vector2) -> void:
+	p.walk_way = Basis(Vector3.UP, game.rig.yaw) * Vector3(wish.x, 0, wish.y).limit_length(1.0)
+
+
+func _look_at(p: Player, at: Vector3) -> void:
+	var to: Vector3 = at - game.rig.camera.global_position
+	var share := 1.0 - exp(-8.0 * game.get_process_delta_time())
+	game.rig.yaw = lerp_angle(game.rig.yaw, atan2(-to.x, -to.z), share)
+	game.rig.pitch = lerpf(game.rig.pitch, atan2(to.y, Vector2(to.x, to.z).length()), share)
+
+
+## Making words in the practice hall, and building on them, with real keys.
+func _own() -> void:
+	var p: Player = game.player
+	p.place(Vector3(0.5, 0, 9.5), 0.0)
+	game.book.forget_own(game.book.own_called("Wake").id)
+	game.book.forget_own(game.book.own_called("Fire spirit").id)
+	await _wait(0.5)
+	game._key(KEY_QUOTELEFT, false)                  # listen
+	await _wait(0.5)
+	await _type_keys([KEY_S, KEY_Q, KEY_V], 0.42)
+	game._key(KEY_QUOTELEFT, false)                  # that is a word
+	await _wait(0.7)
+	for c in "Wake":
+		game.page._name += c
+		game.page.queue_redraw()
+		await _wait(0.11)
+	await _wait(0.3)
+	game.page._keep_name()
+	game.page.queue_redraw()
+	await _wait(0.8)
+	game._key(KEY_2, false)
+	await _wait(0.9)
+	game._close_pages()
+	await _wait(0.4)
+	await _type_keys([KEY_F, KEY_F, KEY_D, KEY_2], 0.48)      # and part of a bigger one
+	await _wait(1.0)
+	await _shot()
 	await _wait(3.0)
+	await _type_keys([KEY_F, KEY_F, KEY_C, KEY_2], 0.48)
+	await _wait(1.0)
+	await _shot()
+	await _wait(2.6)
+	game._key(KEY_F9, false)                         # a whole spell from one key
+	await _wait(3.6)
+	await _shot()
+	await _wait(3.4)
+
+
+func _type_keys(keys: Array, gap: float) -> void:
+	for k: int in keys:
+		game._key(k, false)
+		var until: float = game._movie_time + gap
+		while game._movie_time < until:
+			_look_at(game.player, game.sim.targets[0].center())
+			await process_frame
+
+
+func _shot() -> void:
+	game.player.press_aim()
+	await process_frame
+	game.player.let_go()
+	await process_frame
+
+
+## Things inside things, in first person: --scene=layers
+func _layers() -> void:
+	var p: Player = game.player
+	p.place(Vector3(0.5, 0, 9.5), 0.0)
+	await _wait(0.4)
+	for x: Array in [["GKSXGGKOP", 0, 4.0], ["GGZVOXGGFOP", 0, 4.0], ["GGKSGFV", 1, 4.0]]:
+		for l: String in x[0]:
+			while game.me.heat + game.sim.cost(Words.from_letter(l)) > game.me.limit():
+				_look_at(p, game.sim.targets[x[1]].center())
+				await process_frame
+			game._say(Words.from_letter(l))
+			var until: float = game._movie_time + 0.26
+			while game._movie_time < until:
+				_look_at(p, game.sim.targets[x[1]].center())
+				await process_frame
+		await _shot()
+		await _wait(x[2])

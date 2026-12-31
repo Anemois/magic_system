@@ -12,6 +12,11 @@ uniform vec3 sky_tint : source_color = vec3(0.30, 0.36, 0.72);
 uniform float fill = 0.16;
 uniform float gloss = 1.0;
 
+// In a duel the floor glows where there is mana in the air.
+global uniform sampler2D air_map : filter_linear, repeat_disable;
+global uniform vec4 air_room;            // corner x and z, and one over the size
+global uniform float air_shown;
+
 varying vec3 world_pos;
 
 void vertex() {
@@ -46,6 +51,11 @@ void fragment() {
 	SPECULAR = 0.0;
 	ROUGHNESS = 0.3;
 	EMISSION = c * sky_tint * fill;
+	if (air_shown > 0.0) {
+		float mana = texture(air_map, (world_pos.xz - air_room.xy) * air_room.zw).r;
+		float bands = floor(clamp(mana * 1.1, 0.0, 2.0) * 6.0 + 0.5 * vnoise(world_pos.xz * 1.7 + TIME * 0.12)) / 6.0;
+		EMISSION += vec3(0.16, 0.42, 0.95) * bands * bands * 0.15 * air_shown * smoothstep(0.0, 0.05, edge);
+	}
 
 	vec2 tilt = (vec2(hash12(cell), hash12(cell + 31.0)) - 0.5) * 0.075;
 	vec3 n = normalize(vec3(tilt.x, 1.0, tilt.y));

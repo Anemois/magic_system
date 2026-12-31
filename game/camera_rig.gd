@@ -24,6 +24,7 @@ var rise_time := 0.42
 var first_person := false
 var left_shoulder := false
 var turn_back := false
+var always := false                         # first person all the time, the camera never goes up
 
 var yaw := 0.0                              # shared by both places, so rising never turns
 var pitch := -0.13                          # only used low
@@ -95,11 +96,24 @@ func drop_to(at: Vector3) -> void:
 
 ## Shows the aiming view where you stand, for the settings page.
 func show_low(on: bool) -> void:
+	if always:
+		return
 	want_low = on
 	_drop_time = drop_time
 
 
+## First person for good, or back to the high camera.
+func stay_low(on: bool) -> void:
+	always = on
+	want_low = on
+	if on:
+		low = 1.0
+		pitch = -0.04
+
+
 func rise() -> void:
+	if always:
+		return
 	if turn_back and want_low:
 		_slip = wrapf(yaw - _yaw_before, -PI, PI)
 		_slip_left = 1.0

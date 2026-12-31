@@ -1,5 +1,6 @@
 extends SceneTree
 ## Run: godot --headless -s tests/test_rules.gd
+## Rhythm, the twelve words, and what they make together.
 
 var failed := 0
 
@@ -7,7 +8,8 @@ var failed := 0
 func _init() -> void:
 	_timing()
 	_words()
-	_prototype()
+	_layers()
+	_limits()
 	print("FAILED: %d" % failed if failed else "all rules pass")
 	quit(1 if failed else 0)
 
@@ -18,6 +20,16 @@ func check(label: String, ok: bool, more := "") -> void:
 		failed += 1
 
 
+## What is in the hand after these words, said with cold hands.
+func _said(words: String) -> Array[SpellBody]:
+	var sim := Bench.room()
+	for l in words:
+		sim.say(Words.from_letter(l))
+		sim.casters[0].heat = 0
+		sim.casters[0].chill = 0
+	return sim.casters[0].hand
+
+
 func _timing() -> void:
 	check("fireball hits one", Bench.cast("GKSP", 0.3).hits.size() == 1)
 	check("mashed fireball blows up", Bench.cast("GKSP", 0.08).broke)
@@ -26,100 +38,77 @@ func _timing() -> void:
 	var gallop := [0.08, 0.22, 0.08, 0.22, 0.08, 0.22]
 	check("0.3 s with a chill is safe", not Bench.cast("GCGCGC", gallop).broke)
 	check("a rushed chill cracks", Bench.cast("GCG", [0.08, 0.08, 0.2]).broke)
-	check("brace allows a faster pace", Bench.cast("GGG", 0.34).broke and not Bench.cast("BGGG", [0.15, 0.34, 0.34, 0.5]).broke)
 	var walking := Bench.room()
 	walking.casters[0].moving = true
-	check("walking cools slower", Bench.cast("GGGG", 0.5, 4.0, false, walking).broke)
+	check("walking cools slower", Bench.cast("GGGG", 0.5, 4.0, walking).broke)
 
 
 func _words() -> void:
-	var r := Bench.cast("GKGSSPXX", [0.5, 0.35, 0.35, 0.3, 0.3, 0.3, 0.3, 0.2])
-	check("swarm hits all three", r.hits.size() == 3)
-
-	r = Bench.cast("GKOP", 0.4)
-	check("fire tornado lifts and burns", r.lifted > 0.8 and r.power > 1.0, "lifted %.1f m, power %.1f" % [r.lifted, r.power])
+	var r := Bench.cast("GGKSPXX", [0.5, 0.5, 0.35, 0.3, 0.3, 0.3, 0.3])
+	check("split makes a swarm", r.hits.size() == 3 and r.most >= 4)
+	r = Bench.cast("GGKOP", 0.5)
+	check("loose fire that turns is a tornado", r.lifted > 0.8 and r.power > 1.0, "lifted %.1f m, power %.1f" % [r.lifted, r.power])
 	r = Bench.cast("GOP", 0.4)
-	check("plain whirl lifts but hardly hurts", r.lifted > 0.8 and r.power < 1.0, "lifted %.1f m, power %.1f" % [r.lifted, r.power])
+	check("without fire it lifts but hardly hurts", r.lifted > 0.8 and r.power < 1.0, "lifted %.1f m, power %.1f" % [r.lifted, r.power])
 	r = Bench.cast("GFSP", 0.35)
 	check("ice freezes", r.frozen > 1.0, "%.1f s" % r.frozen)
 	r = Bench.cast("GGZSP", [0.5, 0.4, 0.3, 0.3, 0.3])
 	check("lightning leaps to all three", r.hits.size() == 3 and r.events.get("arc", 0) >= 3)
-	r = Bench.cast("GKSPL", 0.35)
-	check("lift lands on the targets", r.hits.size() >= 1 and r.first_hit > 1.0, "after %.1f s" % r.first_hit)
-	check("falling adds force", Bench.cast("GKSLP", 0.42).power > 1.3 * Bench.cast("GKSP", 0.42).power)
-	r = Bench.cast("GKSRNP", 0.35, 25.0)
-	check("a trap waits on the floor", r.power == 0.0 and r.events.get("planted", 0) == 1)
-	r = Bench.cast("GKSRNLP", 0.35, 25.0)
-	check("a trap thrown at a target goes off", r.power > 1.0, "power %.1f" % r.power)
-	r = Bench.cast("GKSE", 0.35)
-	check("seek finds a target without a push", r.hits.size() >= 1)
-	r = Bench.cast("GKSDDP", 0.35)
-	check("delay bounces, then opens", r.events.get("bounce", 0) >= 1 and r.events.get("crack", 0) >= 1)
-	r = Bench.cast("GGKSJP", [0.5, 0.4, 0.3, 0.3, 0.3, 0.3])
-	check("a pierced shell leaves a trail of fire", r.events.get("blast", 0) + r.events.get("faded", 0) >= 6)
-	r = Bench.cast("GKSPYY", 0.35)
-	check("echo makes four shots in a row", r.events.get("echo", 0) == 3 and r.last_hit - r.first_hit > 0.6, "over %.1f s" % (r.last_hit - r.first_hit))
-	r = Bench.cast("GWSVDDP", 0.4)
-	check("pull drags targets", r.moved > 0.6, "%.1f m" % r.moved)
-	var narrow: float = Bench.cast("GGKSSP", 0.4).power
-	var before: int = Bench.cast("GGKSSP", 0.4).hits.size()
-	r = Bench.cast("GGKSSPII", 0.4)
-	check("widen reaches more and bites less", r.hits.size() > before and r.hits[1] < narrow, "%d hit" % r.hits.size())
-
+	r = Bench.cast("GKSRP", 0.35, 25.0)
+	check("a rooted shell is a trap that waits", r.power == 0.0 and r.events.get("planted", 0) == 1)
+	r = Bench.cast("GGKSJP", [0.5, 0.5, 0.4, 0.3, 0.3, 0.3])
+	check("a hole leaves a trail of fire", r.events.get("faded", 0) + r.events.get("blast", 0) >= 4)
 	var sim := Bench.room()
-	r = Bench.cast("GSKQ", 0.35, 1.9, false, sim)
-	check("orbit stays with the caster", sim.world.size() == 1 and r.power == 0.0)
-	sim.release()
-	var landed := false
-	for i in 360:
-		sim.step()
-		landed = landed or sim.events.any(func(e: Dictionary) -> bool: return e.type == "hurt")
-	check("space sends the orbit off", landed, "pressure and all")
+	sim.targets[1].home = Vector3(1.6, 0, -11.0)
+	sim.targets[1].pos = sim.targets[1].home
+	sim.targets.resize(2)
+	check("Pull and Push bend towards somebody", Bench.cast("GKSVP", 0.35, 8.0, sim).hits.size() == 1)
+	r = Bench.cast("GFSVVP", 0.4)
+	check("and somebody towards it", r.moved > 0.3, "%.1f m" % r.moved)
+	r = Bench.cast("GKS", 0.35)
+	check("not thrown, it falls at your feet", r.burned and r.hits.is_empty())
+	check("two walls are thicker", _said("GKSS")[0].shell_depth() == 2)
+	check("Pull melts loose pieces into one", _said("GKGF").size() == 2 and _said("GKGFV").size() == 1 and _said("GKGFV")[0].total_mana() == 8.0)
+	check("so split after it, not before", _said("GZXV").size() == 1 and _said("GZVX").size() == 2)
+	var squeezed := _said("GKKSVV")[0]
+	var plain := _said("GKKS")[0]
+	for b: SpellBody in [squeezed, plain]:
+		for i in 60:
+			sim._age(b, SpellSim.DT, true)
+	check("what is squeezed reacts faster and presses harder", squeezed.pressure > plain.pressure * 1.6, "%.2f against %.2f" % [squeezed.pressure, plain.pressure])
 
-	r = Bench.cast("GKSGFSSP", [0.4, 0.3, 0.3, 0.4, 0.3, 0.3, 0.3, 0.3])
-	check("fire and ice in separate shells stay apart", not r.crack and r.events.get("steam", 0) == 0)
-	r = Bench.cast("GFGKSSSP", [0.5, 0.45, 0.5, 0.05, 0.3, 0.3, 0.3, 0.3])
-	var steam := Bench.cast("GFSGKSP", 0.45)
-	check("one flame turns ice back into mana", Bench.cast("GFKSP", 0.4).frozen == 0.0)
-	var one := Bench.cast("GGGUKSSSP", [0.5, 0.5, 0.5, 0.2, 0.3, 0.3, 0.3, 0.3, 0.3])
-	var three := Bench.cast("GGGKSSSP", [0.5, 0.5, 0.7, 0.3, 0.3, 0.3, 0.3, 0.3])
-	check("fused fire keeps more power", one.power > three.power, "%.1f against %.1f" % [one.power, three.power])
 
-	r = Bench.cast("GGKSSP" + "X".repeat(12), 0.45, 14.0)
+func _layers() -> void:
+	var hand := _said("GKSGFO")
+	check("a Gather after a Shell starts a new layer", hand.size() == 2 and hand[0].done and hand[0].spin == 0.0 and hand[1].spin == 1.0)
+	hand = SpellSim.nest(hand)
+	check("what is finished goes inside what is made after it", hand.size() == 1 and hand[0].is_whirl() and hand[0].kids.size() == 1)
+	hand = _said("GKSGFOS")
+	check("Shell closes all layers into one", hand.size() == 1 and hand[0].is_shell and hand[0].kids.size() == 1 and hand[0].kids[0].kids.size() == 1)
+	hand = _said("GKSGFSP")
+	check("a coat stays beside its heart", hand[0].kids.size() == 2 and hand[0].pushed == 1)
+	hand = SpellSim.nest(_said("GGKSGFOX"))
+	check("two holders share what is inside", hand.size() == 2 and absf(hand[0].kids[0].total_mana() - 4.0) < 0.01 and absf(hand[1].kids[0].total_mana() - 4.0) < 0.01)
+	hand = _said("GZVOGK")
+	check("what is drawn to you is finished too", hand.size() == 2 and hand[0].heat == 0.0 and hand[1].heat > 0.0)
+
+
+func _limits() -> void:
+	var r := Bench.cast("GGKSSP" + "X".repeat(12), 0.45, 14.0)
 	check("splitting has a limit", r.most <= SpellSim.MAX_HAND, "%d pieces" % r.most)
-
-	var long := "GKSGFSOEGGZSRNGKSIVGOSUBGKSWXEYP"
-	check("a 32-word spell can be cast at a calm pace", not Bench.cast(long, 0.46, 40.0).broke)
-	check("a fireball held for 14 s cracks", Bench.cast("GKSP", [0.4, 0.4, 0.4, 14.0], 20.0).crack)
-	var held: Array[float] = [0.4, 0.4, 0.4, 0.4]
+	var long := "GKSGFSOVGGZSRGKSJVGOSXGKSVXPP"
+	check("a %d-word spell can be cast at a calm pace" % long.length(), not Bench.cast(long, 0.5, 40.0).broke)
+	check("a fireball held for 14 s cracks", Bench.cast("GGKSP", [0.5, 0.4, 0.4, 0.4, 14.0], 20.0).crack)
+	var held: Array[float] = [0.5, 0.4, 0.4, 0.4, 0.4]
 	for i in 16:
 		held.append(0.8)
-	check("the same fireball chilled every 0.8 s does not", not Bench.cast("GKSP" + "C".repeat(16), held, 20.0).crack)
-	var steady := ""
-	var beats: Array[float] = []
-	for i in long.length():
-		steady += long[i] + "C"
-		beats.append_array([0.08, 0.38])
-	r = Bench.cast(steady, beats, 50.0)
-	check("the same spell holds with a chill after every word", not r.crack and not r.broke, "%.0f s of casting, power %.1f, %d hit" % [r.time, r.power, r.hits.size()])
-
-	for starter in Spellbook.STARTERS:
-		r = Bench.cast(starter[0], starter[1])
-		check("starter spell %s works" % starter[0], not r.broke and not r.crack and r.hits.size() > 0, "%d hit, power %.1f" % [r.hits.size(), r.power])
-
-	var a := Bench.cast("GKOSPXYV", 0.4)
-	var b := Bench.cast("GKOSPXYV", 0.4)
+	check("the same fireball chilled every 0.8 s does not", not Bench.cast("GGKSP" + "C".repeat(16), held, 20.0).crack)
+	Spellbook.file = "user://test_rules.json"
+	var book := Spellbook.new()
+	for w in book.own:
+		if w.key >= KEY_F1:                          # whole spells, not parts of one
+			r = Bench.cast(book.letters(w), 0.42)
+			check("%s works" % w.name, not r.broke and not r.crack and not r.burned, "%s, power %.1f" % [book.letters(w), r.power])
+	var a := Bench.cast("GKOSPXV", 0.4)
+	var b := Bench.cast("GKOSPXV", 0.4)
 	check("the same words give the same spell", a.power == b.power and a.lifted == b.lifted)
-
-
-func _prototype() -> void:
-	var path := "res://tests/reference.json"
-	if not FileAccess.file_exists(path):
-		return
-	var data: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var same := 0
-	for row: Array in data:
-		var r := Bench.cast(row[0], row[1], 12.0, true)
-		if r.hits.size() == int(row[2]) and r.broke == bool(row[4]) and absf(r.power - row[3]) < 0.25:
-			same += 1
-	check("the first six words still match the prototype", 100.0 * same / data.size() > 98.0, "%d of %d" % [same, data.size()])

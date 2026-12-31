@@ -64,7 +64,7 @@ func look_through(on: bool) -> void:
 
 func react(word: Words.Id) -> void:
 	match word:
-		Words.Id.GATHER, Words.Id.DRINK, Words.Id.PULL, Words.Id.FUSE:
+		Words.Id.GATHER, Words.Id.PULL:
 			for i in 2:
 				_hands[i].vel += (HAND_CENTER - _hands[i].pos).normalized() * -5.0 + Vector3.UP * 1.2
 			_lean.vel.x += 1.2
@@ -74,24 +74,20 @@ func react(word: Words.Id) -> void:
 		Words.Id.KINDLE, Words.Id.CHARGE:
 			_hands[1].vel += Vector3(1.6, 3.6, 0.0)
 			_turn[1] += TAU
-		Words.Id.SHELL, Words.Id.BRACE:
+		Words.Id.SHELL:
 			for i in 2:
 				_hands[i].vel += (HAND_CENTER - _hands[i].pos).normalized() * 7.5
-		Words.Id.PUSH, Words.Id.SEEK, Words.Id.HASTE:
+		Words.Id.PUSH:
 			for i in 2:
 				_hands[i].vel.z += 4.5
 			_lean.vel.x += 2.2
-		Words.Id.LIFT:
-			for i in 2:
-				_hands[i].vel.y += 6.0
-			_lean.vel.x += 1.5
-		Words.Id.ROOT, Words.Id.SLOW:
+		Words.Id.ROOT:
 			for i in 2:
 				_hands[i].vel.y -= 5.0
-		Words.Id.SPLIT, Words.Id.WIDEN, Words.Id.ECHO:
+		Words.Id.SPLIT:
 			_hands[0].vel += Vector3(-6.5, 0.6, 0.0)
 			_hands[1].vel += Vector3(6.5, 0.6, 0.0)
-		Words.Id.SPIN, Words.Id.ORBIT:
+		Words.Id.SPIN:
 			_hands[0].vel += Vector3(0.0, 4.0, -4.0)
 			_hands[1].vel += Vector3(0.0, -4.0, 4.0)
 			_turn[0] += PI
