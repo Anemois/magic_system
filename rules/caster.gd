@@ -19,9 +19,18 @@ var drop := false                          # burst or burned: must let go
 var shield: Shield                         # up while the hands are empty
 var body: Target                           # what others can hit, in a duel
 var tempo := 1.0                           # how fast time runs for them
+var spirits := 0                           # how many share your will: the more, the slower each acts
 var touch := 0.0                           # how hot the things in their hands are
 
 const HAND_OFFSET := Vector3(0.55, 1.25, -0.5)
+
+
+## Mana in the hands.
+func carries() -> float:
+	var sum := 0.0
+	for b in hand:
+		sum += b.total_mana()
+	return sum
 
 
 func hand_pos() -> Vector3:

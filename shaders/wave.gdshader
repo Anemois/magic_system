@@ -29,6 +29,7 @@ void vertex() {
 void fragment() {
 	float flow = vnoise(vec2(at.x * 5.0 + seed, at.y * 3.0 - TIME * 3.2)) * 0.55 + vnoise(vec2(at.x * 13.0 - seed, at.y * 6.0 - TIME * 5.5)) * 0.45;
 	float claws = at.y - 0.62 - 0.42 * (flow - 0.35);
+	claws += 0.8 * (1.0 - smoothstep(1.0, 3.2, length(VERTEX)));      // not before your eyes
 	if (claws > 0.12 || abs(at.x) > 0.90 + 0.10 * flow) {
 		discard;
 	}

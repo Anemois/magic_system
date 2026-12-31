@@ -47,9 +47,14 @@ func ask(source: Variant, at: Vector3, color: Color, energy: float, reach: float
 	_asked.append({key = source, at = at, color = color, energy = energy, reach = reach})
 
 
+const BRIGHTEST := 10.0                     # or the floor turns white
+
+var gentle := false                         # softer flashes, if the option is off
+
+
 ## A short flash that fades by itself.
 func burst(at: Vector3, color: Color, energy: float, reach: float, seconds: float) -> void:
-	_bursts.append({at = at, color = color, energy = energy, reach = reach, seconds = seconds, left = seconds})
+	_bursts.append({at = at, color = color, energy = energy * (0.5 if gentle else 1.0), reach = reach, seconds = seconds, left = seconds})
 
 
 func active_count() -> int:
@@ -127,7 +132,7 @@ func _merge(list: Array[Dictionary]) -> Array[Dictionary]:
 				if total > 0.0:
 					g.at = g.at.lerp(a.at, a.energy / total)
 					g.color = g.color.lerp(a.color, a.energy / total)
-				g.energy = maxf(g.energy, a.energy) + minf(g.energy, a.energy) * 0.35
+				g.energy = minf(maxf(g.energy, a.energy) + minf(g.energy, a.energy) * 0.35, BRIGHTEST)
 				g.reach = maxf(g.reach, a.reach)
 				joined = true
 				break

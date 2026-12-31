@@ -154,7 +154,11 @@ static func _biggest(things: Array) -> SpellBody:
 
 static func _called(b: SpellBody, n: int) -> String:
 	var how := ""
-	if b.bound() and not b.lives() and not b.circles():
+	if b.wills() and b.roots:
+		how = "Standing"
+	elif b.roams():
+		how = "Roaming"
+	elif b.bound() and not b.lives() and not b.circles():
 		how = "Floating"
 	elif b.pull > 0 and b.pushed > 0:
 		how = "Hunting"
@@ -173,6 +177,8 @@ static func _noun(b: SpellBody) -> Array:
 	var state := int(b.main_state())
 	if b.is_whirl():
 		return WHIRLS[state]
+	if b.wills():
+		return SPIRITS[state]
 	if b.roots:
 		return TRAPS[state] if b.is_shell else (GROUND[state] if b.rise == 0 else (PILLARS[state] if b.rise == 1 else WALLS[state]))
 	if b.lives():

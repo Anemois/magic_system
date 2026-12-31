@@ -7,6 +7,7 @@ void vertex() {
 		VERTEX *= vec3(0.72, 1.0, 0.02);
 		VERTEX.z += VERTEX.y * VERTEX.y * 0.35;
 	}
+	VERTEX *= smoothstep(0.4, 2.4, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));      // not in your eyes
 }
 
 void fragment() {

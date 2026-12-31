@@ -434,13 +434,39 @@ func _test_own(mid: Target) -> void:
 	await _keys([[KEY_F9, 0.3], [KEY_QUOTELEFT, 0.1]])
 	game._empty_hall()
 	_check("leaving stops it", not own.busy() and not own.making)
-	for damaged: String in ['{"layout": 4, "keys": [], "words": [], "own": [], "finds": []}', '{"layout": 4}', "[1]"]:
+	var twelve := JSON.stringify(range(Words.COUNT))
+	var odd := '{"layout": 4, "keys": %s, "words": ' + twelve + ', "own": [], "finds": []}'
+	var harmless := true
+	for damaged: String in [odd % '["x", null, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]', odd % "[70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70]", '{"layout": 4, "keys": [], "words": [], "own": [], "finds": []}', '{"layout": 4}', "[1]"]:
 		var f := FileAccess.open(Spellbook.file, FileAccess.WRITE)
 		f.store_string(damaged)
 		f.close()
 		fresh = Spellbook.new()
 		fresh.load_saved()
-	_check("a damaged book does no harm", fresh.word_for(KEY_F) == Words.Id.GATHER and fresh.own.size() == Spellbook.STARTERS.size())
+		harmless = harmless and fresh.word_for(KEY_F) == Words.Id.GATHER and fresh.own.size() == Spellbook.STARTERS.size()
+	_check("a damaged book does no harm", harmless)
+	# A book made to hang the game: words that go round in circles, and twelve words in
+	# each of twelve words, five times over
+	var nasty: Array[Dictionary] = []
+	for i in 9:
+		var inside: Array = []
+		inside.resize(12)
+		inside.fill("#%d" % (i + 2) if i < 5 else "G")
+		if i > 5:                                 # 7 holds 8, 8 holds 9, and 9 holds 8 again
+			inside[0] = "#%d" % [8, 9, 8][i - 6]
+		var waits: Array = []
+		waits.resize(12)
+		waits.fill(0.1)
+		nasty.append({id = i + 1, name = "N%d" % i, steps = inside, gaps = waits, key = 0, quick = false})
+	var f := FileAccess.open(Spellbook.file, FileAccess.WRITE)
+	f.store_string(JSON.stringify({layout = Spellbook.LAYOUT, keys = game.book.keys, words = game.book.words, own = nasty, finds = []}))
+	f.close()
+	var began := Time.get_ticks_msec()
+	fresh = Spellbook.new()
+	fresh.load_saved()
+	var longest := fresh.unfold(fresh.own_by(1)).size()
+	_check("nor does one that is made to hang the game", fresh.own.size() == 9 and longest > 0 and longest <= Spellbook.MOST_WORDS and Time.get_ticks_msec() - began < 300, "%d words, %d ms" % [longest, Time.get_ticks_msec() - began])
+	_check("a word that would be endless is refused", fresh.make("Endless", ["#1", "#1"] as Array[String], [0.1, 0.1] as Array[float]).is_empty())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Spellbook.file))
 
 

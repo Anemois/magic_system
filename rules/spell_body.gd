@@ -227,7 +227,7 @@ func circles() -> bool:
 
 ## Pulled and thrown: it bends towards others.
 func hunts() -> bool:
-	return pull > 0 and pushed > 0 and not planted
+	return pull > 0 and pushed > 0 and not planted and not wills()
 
 
 ## Loose and turning: a whirlwind of whatever it is made of.
@@ -255,9 +255,19 @@ func swallows() -> bool:
 	return is_shell and holes > 0 and pull > 0
 
 
+## Sealed, with a hole and a pull: it leaks towards whoever comes near, wherever it is.
+func wills() -> bool:
+	return is_shell and holes > 0 and pull > 0 and not kids.is_empty()
+
+
+## The same, and thrown: it goes off and stays near somebody else.
+func roams() -> bool:
+	return wills() and pushed > 0 and not roots
+
+
 ## Lets go of what it is made of by itself, a piece at a time: it looks alive.
 func lives() -> bool:
-	return bound() and (is_shell and holes > 0 and not kids.is_empty() or not is_shell and not kids.is_empty())
+	return wills() or bound() and not is_shell and not kids.is_empty()
 
 
 ## What the next layer can be built round. A wave or a beam cannot carry anything.

@@ -38,7 +38,7 @@ const LIST: Array[Dictionary] = [
 	{tab = "Picture", key = "fullscreen", name = "Window", kind = Kind.CHOICE, options = ["Window", "Full screen"], start = 0, help = "F11 changes it too."},
 	{tab = "Picture", key = "vsync", name = "Match the monitor", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "On stops the picture from tearing. Off reacts a little faster."},
 	{tab = "Picture", key = "fps", name = "Frame limit", kind = Kind.CHOICE, options = ["None", "60", "120", "144", "240"], start = 0, help = "A limit keeps the PC cooler and quieter."},
-	{tab = "Picture", key = "flashes", name = "Impact flashes", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "Two black and white frames when something big explodes."},
+	{tab = "Picture", key = "flashes", name = "Impact flashes", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "Black and white frames for the biggest blasts, and lightning in the window. Off also makes flashes softer."},
 	{tab = "Picture", key = "guides", name = "Heat guide", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "The heat line, and dimmed tiles for words that would burst the spell."},
 	{tab = "Picture", key = "names", name = "What happens, in words", kind = Kind.CHOICE, options = ["Off", "On"], start = 1, help = "Shows \"Melts\", \"Boils\" and so on where it happens. The lab always does."},
 	{tab = "Picture", key = "stats", name = "Speed numbers", kind = Kind.CHOICE, options = ["Off", "On"], start = 0, help = "F3 changes it too."},

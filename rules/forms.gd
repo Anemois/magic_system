@@ -6,6 +6,8 @@ class_name Forms
 ##   wave      loose and thrown                spreads along the floor
 ##   wall      loose, rooted, then pushed      solid if it is ice
 ##   companion pulled but not thrown           stays with whoever holds it
+##   spirit    a shell with a hole that pulls  leaks at whoever comes near: beside you,
+##                                             rooted where it is, or thrown, far away
 ##   orbs      the same, and turning           go round them
 ##   hunter    pulled and thrown               bends towards others
 ##   fence     two charged things nearby       charge jumps between them
@@ -17,9 +19,8 @@ class_name Forms
 const BEAM_LONG := 4.0
 const BEAM_PER_PUSH := 5.0
 const BEAM_BEAT := 0.1
-const BEAM_SECONDS := 1.0                  # however big it is, so a big one is a strong one
-const BEAM_FLOW := 3.6                     # but a small one is over sooner
-const BEAM_BITE := 0.75
+const BEAM_FLOW := 5.0                     # mana per second through each hole: a big one lasts, it is not stronger
+const BEAM_BITE := 0.6
 const WAVE_BITE := 0.9
 const AIMED_REACH := 14.0
 const CRACKLE_REACH := 4.5
@@ -30,6 +31,11 @@ const FOLLOW_PACE := 9.0
 const RING := 1.7                          # how far from you things circle
 const RING_HIGH := 2.05                    # above your eyes, so you can see past them
 const BENDS := 0.04                        # how much a pull slows time round it
+const STANDS_AT := 1.7                      # how high a spirit on a root hangs
+const SHOT_SPEED := 12.0
+const ON_ITS_OWN := 0.62                   # away from its mage a spirit is slower to act
+const ROAM_PACE := 6.0                     # for each Push
+const ROAM_NEAR := 4.6                     # how close it stays to whoever it is after
 const WALL_AT := 6.0                       # how far away you can raise a wall
 const FENCE_REACH := 5.0
 const LIKES := 1.5                         # how much more it wants what is unlike it
@@ -40,8 +46,18 @@ const LIKES := 1.5                         # how much more it wants what is unli
 static func let_out(sim: SpellSim, b: SpellBody, c: Caster) -> void:
 	if not b.is_shell and b.holes > 0 and not (b.splinter or b.spin != 0.0 or b.roots or b.pull > 0):
 		b.streams = true
-		b.flow = maxf(BEAM_FLOW, b.bulk() / BEAM_SECONDS)
+		b.flow = BEAM_FLOW * b.holes
 		b.clock = BEAM_BEAT
+	elif b.wills() and b.roots and b.pushed == 0:    # it stays here, or stands where you look
+		var flat := Vector3(c.aim.x, 0, c.aim.z).normalized()
+		var far := 1.3 if b.rise == 0 else WALL_AT + 3.0 * (b.rise - 1)
+		if b.rise > 0 and c.aim.y < -0.05:
+			far = clampf(-c.hand_pos().y / c.aim.y, 1.8, far)
+		b.pos = c.pos + flat * maxf(clear_way(sim, c.pos + Vector3(0, 1, 0), flat, far) - 0.3, 0.5)
+		b.pos.y = STANDS_AT
+		b.vel = Vector3.ZERO
+		b.planted = true
+		sim.events.append({type = "planted", pos = b.pos, id = b.id})
 	elif b.rise > 0 and not b.is_shell:              # it comes up where you look
 		var far := WALL_AT
 		if c.aim.y < -0.05:
@@ -119,7 +135,7 @@ static func prey(sim: SpellSim, b: SpellBody, within: float) -> RefCounted:
 		if score < least:
 			least = score
 			best = t
-	if sim.casters.size() > 1 and not b.bound():      # what stays with you does not guard you
+	if sim.casters.size() > 1 and not (b.bound() or b.wills()):      # what stays with you does not guard you
 		for o in sim.world:
 			if o.caster == b.caster or o.dead or o.planted or o.streams or o.splinter:
 				continue
@@ -138,7 +154,7 @@ static func prey(sim: SpellSim, b: SpellBody, within: float) -> RefCounted:
 ## Lets one piece out towards whatever comes near. Nothing is made here: a piece is
 ## a part of what is inside.
 static func let_go(sim: SpellSim, b: SpellBody, dt: float) -> void:
-	b.throw_clock += dt * b.hurry()
+	b.throw_clock += dt * b.hurry() * (ON_ITS_OWN if b.wills() and not b.bound() else 1.0) / (maxi(1, sim.casters[b.caster].spirits) if b.lives() else 1)
 	if b.throw_clock < THROW_BEAT or b.age < SpellSim.ARMING:
 		return
 	var it := prey(sim, b, THROW_REACH)
@@ -183,9 +199,9 @@ static func let_go(sim: SpellSim, b: SpellBody, dt: float) -> void:
 	shot.age = 0.0
 	shot.pos = from
 	if it is SpellBody:                              # it flies too
-		to += it.vel * it.tempo * it.here * minf(to.distance_to(from) / 10.0, 0.8)
+		to += it.vel * it.tempo * it.here * minf(to.distance_to(from) / SHOT_SPEED, 0.8)
 	shot.facing = (to - from).normalized()
-	shot.vel = shot.facing * 10.0
+	shot.vel = shot.facing * SHOT_SPEED
 	shot.pushed = maxi(shot.pushed, 1)
 	sim._made.append(shot)
 
@@ -286,11 +302,48 @@ static func follow(sim: SpellSim, b: SpellBody, dt: float) -> void:
 	b.pos.y = clampf(b.pos.y, 0.5, 6.0)
 
 
+## Sent away: it flies off, finds somebody and hangs about near them.
+static func roam(sim: SpellSim, b: SpellBody, dt: float) -> void:
+	if b.beat == 0:
+		b.prey = prey(sim, b, 40.0)
+	var pace := ROAM_PACE * b.pushed
+	var want := Vector3.ZERO
+	if b.age < 0.3:
+		want = b.facing * pace
+	elif b.prey != null:
+		var at := place(b.prey)
+		var side := b.pos - at
+		side.y = 0.0
+		side = side.normalized().rotated(Vector3.UP, 0.14) if side.length() > 0.1 else Vector3.RIGHT
+		var goal := at + side * ROAM_NEAR + Vector3(0, 0.9, 0)
+		want = (goal - b.pos).limit_length(1.0) * pace
+		b.facing = b.facing.lerp((at - b.pos).normalized(), 1.0 - exp(-6.0 * dt)).normalized()
+	b.vel = b.vel.lerp(want, 1.0 - exp(-4.0 * dt))
+	b.pos += b.vel * dt
+	var end := sim.bounds.end
+	b.pos = b.pos.clamp(sim.bounds.position + Vector3(0.6, 0.8, 0.6), Vector3(end.x - 0.6, 4.0, end.z - 0.6))
+	for p in sim.pillars:
+		var away := Vector2(b.pos.x - p.x, b.pos.z - p.y)
+		if away.length() < p.z + 0.5:
+			away = away.normalized() * (p.z + 0.5)
+			b.pos.x = p.x + away.x
+			b.pos.z = p.y + away.y
+
+
 # --- beams and waves -------------------------------------------------------
+
+## A beam runs through your hands. Whatever you say next, it ends.
+static func stop_beams(sim: SpellSim, c: Caster) -> void:
+	for b in sim.world:
+		if b.streams and b.caster == c.index and not b.dead:
+			b.dead = true
+			sim._give_back(b.pos, b.bulk())
+
+
 
 static func stream(sim: SpellSim, b: SpellBody, dt: float) -> void:
 	var c := sim.casters[b.caster]
-	if c.body != null and (c.body.beaten() or c.body.frozen > 0.0):
+	if c.body != null and (c.body.beaten() or c.stuck()):      # frozen, or off its feet
 		b.dead = true
 		sim._give_back(b.pos, b.bulk())
 		return

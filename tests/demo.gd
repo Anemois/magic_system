@@ -442,3 +442,43 @@ func _layers() -> void:
 				await process_frame
 		await _shot()
 		await _wait(x[2])
+
+
+
+## What strong magic does to the hall, said word by word while walking:
+## --scene=power --spells=GGGKKSSP:1.8,GGGFFSSP:2.0
+func _power() -> void:
+	var list := "GGKKSSP:1.8,GGGFFSSP:2.2,GGGZSSP:2.2"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--spells="):
+			list = a.trim_prefix("--spells=")
+	var p: Player = game.player
+	p.place(Vector3(0.0, 0, 10.0), 0.0)
+	await _wait(0.3)
+	var n := 0
+	for x in list.split(","):
+		var spell := x.get_slice(":", 0)
+		var way := Vector2(0.45 if n % 2 == 0 else -0.5, 0.0)
+		var aim: Vector3 = game.sim.targets[1].center() if n % 3 else game.sim.targets[0].center()
+		n += 1
+		var i := 0
+		var at: float = game._movie_time
+		while i < spell.length():
+			_walk_by(p, way)
+			_look_at(p, aim)
+			var word := Words.from_letter(spell[i])
+			if game._movie_time >= at and game.me.heat + game.sim.cost(word) <= game.me.limit():
+				game._say(word)
+				at = game._movie_time + 0.2
+				i += 1
+			await process_frame
+		var until: float = game._movie_time + 0.25
+		while game._movie_time < until:
+			_look_at(p, aim)
+			await process_frame
+		await _shot()
+		until = game._movie_time + float(x.get_slice(":", 1))
+		while game._movie_time < until:
+			_walk_by(p, way * 0.6)
+			_look_at(p, aim)
+			await process_frame

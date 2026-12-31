@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://fx/air_motes.gd" id="17"]
 [ext_resource type="Shader" path="res://shaders/hurt.gdshader" id="18"]
 [ext_resource type="Script" path="res://ui/start_page.gd" id="19"]
+[ext_resource type="Shader" path="res://shaders/ripple.gdshader" id="20"]
 
 [sub_resource type="ShaderMaterial" id="ink"]
 render_priority = -100
@@ -29,6 +30,9 @@ size = Vector2(2, 2)
 
 [sub_resource type="ShaderMaterial" id="impact"]
 shader = ExtResource("11")
+
+[sub_resource type="ShaderMaterial" id="ripple"]
+shader = ExtResource("20")
 
 [sub_resource type="ShaderMaterial" id="hurt"]
 shader = ExtResource("18")
@@ -85,6 +89,14 @@ mesh = SubResource("screen")
 current = true
 
 [node name="Screen" type="CanvasLayer" parent="."]
+
+[node name="Ripple" type="ColorRect" parent="Screen"]
+visible = false
+material = SubResource("ripple")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="Impact" type="ColorRect" parent="Screen"]
 visible = false

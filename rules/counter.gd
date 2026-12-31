@@ -13,7 +13,9 @@ static func girth(b: SpellBody) -> float:
 
 ## Magic of two mages that touches. True if the first one is gone.
 static func meet(sim: SpellSim, a: SpellBody, b: SpellBody) -> bool:
-	if a.planted and b.planted:
+	var low := a.planted and not a.wills()       # lying on the floor
+	var lower := b.planted and not b.wills()
+	if low and lower:
 		if a.is_shell or b.is_shell or not a.covers(b.pos, b.reach() * 0.5):
 			return false
 		sim._join(a, b)                             # two pools run together
@@ -24,9 +26,9 @@ static func meet(sim: SpellSim, a: SpellBody, b: SpellBody) -> bool:
 	for x: SpellBody in [a, b]:
 		if x.is_whirl():
 			near = maxf(near, x.reach() * 0.8)
-	if a.planted or b.planted:
-		var lying := a if a.planted else b
-		var other := b if a.planted else a
+	if low or lower:
+		var lying := a if low else b
+		var other := b if low else a
 		if lying.is_shell or lying.stands() or other.pos.y > 0.5 or not lying.covers(other.pos):
 			return false
 		if other.is_shell:

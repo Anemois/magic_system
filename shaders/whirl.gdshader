@@ -34,6 +34,7 @@ void fragment() {
 	float n = vnoise(vec2(around.x * 1.1 + 5.0, up * 6.0 - TIME * 1.6 + around.y * 1.1 + seed)) * 0.6
 			+ vnoise(vec2(around.y * 2.4 + 9.0, up * 13.0 - TIME * 2.6 + around.x * 2.0)) * 0.4;
 	float keep = n - mix(0.60, 0.43, solid) - 0.30 * smoothstep(0.72, 1.0, up) - 0.12 * smoothstep(0.1, 0.0, up);
+	keep -= 0.45 * (1.0 - smoothstep(1.4, 4.0, length(VERTEX)));      // torn open where it is before your eyes
 	if (keep < 0.0) {
 		discard;
 	}

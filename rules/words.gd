@@ -43,7 +43,7 @@ const LAWS: Array[String] = [
 	"Everything loose gets one volt more. Charge leaps to whoever is near, and jumps between charged things that stand close to each other. Every jump leaves heat behind.",
 	"Cools your hand over 0.2 seconds. Add heat before it sinks in and you get a shock. It also takes some heat out of the outer layer.",
 	"Puts one wall round everything you hold. It opens when it hits something or when the pressure wins. Two walls are thicker than one. With empty hands it is a shield, and Pull makes that smaller and stronger.",
-	"A hole. Loose magic streams out of your hands and follows your aim. Sealed magic leaks out, and if it also pulls, it leaks towards whatever comes near.",
+	"A hole. Loose magic streams out of your hands and follows your aim: the more there is, the longer. Sealed magic leaks out, and if it also pulls, it leaks towards whatever comes near.",
 	"Every piece becomes two halves, side by side.",
 	"Throws it forward. A wall keeps it together on the way; loose magic spreads into a wave. After Root it cannot fly, so it grows out of the ground.",
 	"Draws things together. Loose pieces in your hand melt into one, and what is in a shell is squeezed. Thrown, it bends towards others and they towards it. Not thrown, it is drawn to you and stays by your side.",

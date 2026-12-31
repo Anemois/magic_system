@@ -20,12 +20,17 @@ const BURNING_HANDS := -7                  # and burning ones slower
 const HEAT_SHOCK := 840                    # extra, when you add heat too soon after a chill
 const HEAT_PER_PIECE := 40                 # splitting into many pieces is harder
 const HEAT_DASH := 300
+const JOLT := 40                           # heat for each harm you take, times how much you carry
+const BREAKS := 1.2                        # a harder hit than this breaks your beam
+const LIGHT := 12.0                         # more mana than this in your hands is heavy, and they
+const HEAVY := 16.0                        # cool slower the more there is
 const SHAKE_OFF := 6.0
 const CHILL_STEPS := 24                    # a chill cools for 0.20 s
 const CHILL_FORGIVE := 3                   # the last 0.03 s are forgiven
 const SNUFF_BELOW := 360                   # chilling a spell this cool puts loose fire out
 
 const HELD_CALM := 0.25                    # hands steady a spell: everything in them ages this fast
+const ROAM_CALM := 1.0                      # what you send away wears out faster than what stays
 const BOUND_CALM := 0.3                    # and so does whatever draws it to you
 const STREAM_CALM := 0.15
 const HOLD_COLD := 5.0                     # hand heat per step and degree that a cold thing takes away
@@ -38,8 +43,8 @@ const FREEZE_WATER := 0.5                  # per mana, drawn from the air
 const CHARGE_VOLTS := 1.0
 const CHILL_COLD := 0.8                    # heat that a chill takes out of the outer layer
 const SHELL_STRENGTH := 3.0
-const PUSH_SPEED := 7.5
-const SPLIT_SPEED := 0.375
+const PUSH_SPEED := 12.0
+const SPLIT_SPEED := 0.375 * 1.6
 const SMALLEST := 0.25                     # nothing splits below this much mana
 const GRAVITY := 9.8
 
@@ -59,13 +64,13 @@ const JET_MANA := 0.5
 const JET_SPEED := 6.0
 const SQUEEZE := 0.35                      # what is drawn together presses this much harder, for each Pull,
 const SMALLER := 0.88                      # and its blast is this much smaller
-const TURNING := 1.0                       # how fast a hunting spell turns, for each Pull
+const TURNING := 1.7                       # how fast a hunting spell turns, for each Pull
 const SPREADING := 0.22                    # how much wider a wave gets with every metre
 const CLOUD_SPEED := 0.5                   # a loose storm drifts and strikes
 const CLOUD_REACH := 3.8
 const CLOUD_BEAT := 0.6                    # seconds between its strikes
 const CLOUD_BITE := 0.6                    # charge per strike
-const SPLINTER_SPEED := 9.0
+const SPLINTER_SPEED := 12.0
 const PUDDLE_SHARE := 0.6                  # of the water that splashes stays on the floor
 const ENOUGH := 0.5                        # how unlike two loose things must be to melt together
 const BURN_BEAT := 0.5
@@ -104,6 +109,7 @@ func say(word: Words.Id, who := 0) -> void:
 	if word == Words.Id.CHILL:
 		_say_chill(c)
 		return
+	Forms.stop_beams(self, c)                   # your hands were holding it
 	var share := _apply(word, c)
 	Shield.hear(self, word, c)
 	if c.body != null and word == Words.Id.KINDLE and c.body.temp < 0.0:
@@ -170,13 +176,19 @@ static func nest(hand: Array[SpellBody]) -> Array[SpellBody]:
 	return left
 
 
-## A dash also shakes off whatever was turning towards you.
+## Heat for a dash: more with full hands.
+func dash_cost(who := 0) -> int:
+	return roundi(HEAT_DASH * (1.0 + maxf(0.0, casters[who].carries() - LIGHT) / HEAVY))
+
+
+## A dash also shakes off whatever was turning towards you, and lets go of a beam.
 func dash(who := 0) -> void:
+	Forms.stop_beams(self, casters[who])
 	for b in world:
 		if b.hunts() and b.free and b.caster != who and b.pos.distance_to(casters[who].pos) < SHAKE_OFF:
 			b.pull = 0
 			events.append({type = "shaken", pos = b.pos})
-	casters[who].heat += HEAT_DASH
+	casters[who].heat += dash_cost(who)
 	if casters[who].heat > casters[who].limit() and not casters[who].hand.is_empty():
 		_overheat(casters[who], -1, false)
 
@@ -224,7 +236,7 @@ func _apply(word: Words.Id, c: Caster) -> float:
 			hand = _halve(hand, MAX_HAND - c.hand.size())
 		Words.Id.PUSH:
 			for b in hand:
-				if b.roots and not b.is_shell:
+				if b.roots and (not b.is_shell or b.wills()):
 					b.rise = mini(b.rise + 1, 4)         # it cannot fly, so it grows
 				else:
 					b.vel.z -= PUSH_SPEED
@@ -385,7 +397,7 @@ func step() -> void:
 		if c.body != null:
 			cool += FROZEN_HANDS if c.body.frozen > 0.0 else (BURNING_HANDS if c.body.burning > 0.0 else 0)
 		cool -= clampi(roundi(c.touch * HOLD_COLD), -7, 8)       # law 1 goes for your hands too
-		cool = roundi(cool * c.tempo)
+		cool = roundi(cool * c.tempo * HEAVY / (HEAVY + maxf(0.0, c.carries() - LIGHT)))
 		if c.shield != null:                         # holding it up keeps them busy
 			cool /= 2
 			Shield.step(self, c, DT)
@@ -639,6 +651,8 @@ func _step_world() -> void:
 			calm = STREAM_CALM
 		elif b.bound():
 			calm = BOUND_CALM
+		elif b.wills():
+			calm = ROAM_CALM
 		elif b.planted and b.is_shell:
 			calm = GROUND_CALM
 		_age(b, DT * calm)
@@ -704,6 +718,9 @@ func _move(b: SpellBody) -> void:
 	if b.bound():
 		Forms.follow(self, b, dt)
 		return
+	if b.roams():
+		Forms.roam(self, b, dt)
+		return
 	if b.is_wave():
 		b.vel.y = 0.0                              # it rolls along the floor and gets wider
 		b.pos.y = lerpf(b.pos.y, 0.8, 1.0 - exp(-6.0 * dt))
@@ -724,7 +741,7 @@ func _move(b: SpellBody) -> void:
 
 ## Checks walls, pillars, the floor and targets. True if it struck something.
 func _touch(b: SpellBody) -> bool:
-	if b.streams:
+	if b.streams or b.wills() and not b.roots:      # a spirit keeps out of the way
 		return false
 	var whirl := b.is_whirl() or b.is_cloud()
 	var wide := 0.167 + 0.22 * (b.size - 1.0)
@@ -735,6 +752,8 @@ func _touch(b: SpellBody) -> bool:
 			if b.roots:
 				b.planted = true
 				b.vel = Vector3.ZERO
+				if b.wills():
+					b.pos.y = Forms.STANDS_AT
 				events.append({type = "planted", pos = b.pos, id = b.id})
 				if b.stands():
 					Forms.erupt(self, b)
@@ -803,6 +822,11 @@ func _step_fields(dt: float) -> void:
 	var made: Array[SpellBody] = []
 	Forms.bend_time(self, dt)
 	solids.clear()
+	for c in casters:
+		c.spirits = 0
+	for b in world:
+		if b.lives() and b.holder == null and not b.dead:
+			casters[b.caster].spirits += 1
 	for b in world:
 		if b.dead:
 			continue
@@ -1148,7 +1172,7 @@ func _touch_field(t: Target, b: SpellBody, dt: float) -> void:
 
 func _draw_in(b: SpellBody, dt: float) -> void:
 	var r := pull_reach(b)
-	var force := 20.0 * b.pull * (0.3 if b.bound() else 1.0)
+	var force := 20.0 * b.pull * (0.3 if b.bound() or b.wills() else 1.0)
 	for t in targets:
 		if t.owner == b.caster:
 			continue
@@ -1158,7 +1182,7 @@ func _draw_in(b: SpellBody, dt: float) -> void:
 		if d < r and d > 0.45:
 			t.shove(to / d * force * (1.0 - d / r * 0.6) * dt)
 	for o in world:
-		if o == b or o.planted or o.bound() or o.dead or o.streams or o.caster == b.caster and (o.is_shell or b.bound()) or b.bound() and o.is_shell:
+		if o == b or o.planted or o.bound() or o.dead or o.streams or o.caster == b.caster and (o.is_shell or b.bound()) or (b.bound() or b.wills()) and o.is_shell:
 			continue
 		var to := b.pos - o.pos
 		var d := to.length()
@@ -1392,7 +1416,7 @@ func _leap(at: Vector3, power: float, size: float, cast: int, seen := {}) -> int
 		seen[t.index] = true
 		var to := t.center() + Vector3(0, 0.1, 0)
 		var soaked := t.wet > 0.05
-		events.append({type = "arc", from = from, to = to, power = power})
+		events.append({type = "arc", from = from, to = to, power = power, first = jumps == 0})
 		_strike(t, SpellBody.State.BOLT, power * 0.6 * _over(from, t, reach), from, cast)
 		t.shove(Vector3(0, 1.6, 0))
 		from = to
@@ -1470,7 +1494,7 @@ func _strike(t: Target, state: SpellBody.State, power: float, from: Vector3, cas
 		SpellBody.State.FIRE, SpellBody.State.PLASMA:
 			if t.water > 0.02:
 				power *= 0.6
-			_warm(t, minf(0.9 + power * 0.15, 2.2), cast)
+			_warm(t, minf(0.9 + power * 0.15, 2.2) if not slow else minf(0.15 + power * 0.25, 0.6), cast)      # a beam takes a moment
 		SpellBody.State.ICE:
 			_warm(t, -((0.25 if light else 0.55) + minf(power, 8.0) * 0.13), cast)
 			var was := t.water
@@ -1509,6 +1533,14 @@ func _hurt(t: Target, power: float, from: Vector3, state: SpellBody.State, cast:
 	events.append({type = "hurt", target = t.index, power = power, from = from, state = state, cast_id = cast, slow = slow})
 	if t.beaten():
 		events.append({type = "beaten", target = t.index, cast_id = cast})
+	elif t.owner >= 0 and not slow:                # it shakes what you are holding
+		var c := casters[t.owner]
+		if power > BREAKS:
+			Forms.stop_beams(self, c)
+		if not c.hand.is_empty():
+			c.heat += roundi(JOLT * power * c.carries() / LIGHT)
+			if c.heat > c.limit():
+				_overheat(c, -1, false)
 
 
 ## `mine` is the mage whose spell is looking: it leaves them alone.

@@ -11,6 +11,7 @@ const MOST_OWN := 40
 const DEEPEST := 6                          # words in words in words
 const MOST_FINDS := 80
 const LONGEST_NAME := 28
+const MOST_WORDS := 240                     # basic words in one of your own, all the way down
 const LONGEST_SPELL := 60
 const SYMBOLS := {
 	KEY_MINUS: "-", KEY_EQUAL: "=", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_SEMICOLON: ";", KEY_APOSTROPHE: "'",
@@ -106,6 +107,8 @@ func make(name: String, steps: Array[String], gaps: Array[float], key := 0, id :
 	for s in steps:
 		if s.begins_with("#") and (id > 0 and reaches(int(s.substr(1)), id) or depth_of(int(s.substr(1))) >= DEEPEST):
 			return {}
+	if unfold({steps = steps, gaps = gaps}).size() >= MOST_WORDS:
+		return {}
 	if w.is_empty():
 		id = 1
 		for o in own:
@@ -144,37 +147,54 @@ func own_on(key: int) -> Dictionary:
 	return {}
 
 
-## True if `inside` is this word or somewhere in it.
-func reaches(id: int, inside: int) -> bool:
+## True if `inside` is this word or somewhere in it. Looks into each word only once,
+## so a file with words that go round in circles cannot hang the game.
+func reaches(id: int, inside: int, seen := {}) -> bool:
 	if id == inside:
 		return true
-	var w := own_by(id)
-	return not w.is_empty() and w.steps.any(func(s: String) -> bool: return s.begins_with("#") and reaches(int(s.substr(1)), inside))
+	if seen.has(id):
+		return false
+	seen[id] = true
+	for s: String in own_by(id).get("steps", []):
+		if s.begins_with("#") and reaches(int(s.substr(1)), inside, seen):
+			return true
+	return false
 
 
-func depth_of(id: int) -> int:
+func depth_of(id: int, known := {}) -> int:
+	if known.has(id):
+		return known[id]
 	var most := 0
 	var w := own_by(id)
 	if not w.is_empty():
 		for s: String in w.steps:
 			if s.begins_with("#"):
-				most = maxi(most, depth_of(int(s.substr(1))))
+				most = maxi(most, depth_of(int(s.substr(1)), known))
+	known[id] = most + 1
 	return most + 1
 
 
 ## All the basic words in it, with the seconds after each: [[letter, gap], ...]
-func unfold(w: Dictionary) -> Array[Array]:
+## Stops at MOST_WORDS: ten words in ten words in ten words would soon be a million.
+func unfold(w: Dictionary, known := {}) -> Array[Array]:
 	var out: Array[Array] = []
 	for i in w.steps.size():
+		if out.size() >= MOST_WORDS:
+			break
 		var step: String = w.steps[i]
 		var gap: float = 0.05 if w.get("quick", false) else w.gaps[i]
 		if step.begins_with("#"):
-			var part := unfold(own_by(int(step.substr(1)))) if not own_by(int(step.substr(1))).is_empty() else ([] as Array[Array])
-			out.append_array(part)
+			var id := int(step.substr(1))
+			if not known.has(id):
+				known[id] = [] if own_by(id).is_empty() else unfold(own_by(id), known)
+			for x: Array in known[id]:
+				out.append([x[0], x[1]])
 			if not out.is_empty():
 				out[-1][1] = gap
 		else:
 			out.append([step, gap])
+	if out.size() > MOST_WORDS:
+		out.resize(MOST_WORDS)
 	return out
 
 
@@ -296,7 +316,7 @@ func own_name(spell: String) -> String:
 
 
 static func clean(name: String) -> String:
-	return name.replace("[", "").replace("]", "").strip_edges().left(LONGEST_NAME)
+	return name.replace("[", "").replace("]", "").strip_escapes().strip_edges().left(LONGEST_NAME)
 
 
 ## A line to send to a friend: the name, the words as letters, and the seconds
@@ -458,6 +478,11 @@ func _sound(data: Dictionary) -> bool:
 	for w in Words.COUNT:
 		if not data.words.has(float(w)):
 			return false
+	var used := {}
+	for k: Variant in data.keys:                  # twelve different keys (mouse buttons are below 0)
+		if not k is float or k == 0.0 or absf(k) > 1.0e9 or used.has(int(k)):
+			return false
+		used[int(k)] = true
 	return true
 
 

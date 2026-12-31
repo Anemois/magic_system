@@ -116,7 +116,7 @@ func _add_step(step: String) -> void:
 	gaps.append(Spellbook.START_GAP)
 	_note = ""
 	if steps.size() > Spellbook.LONGEST_SPELL or book.make(w.name, steps, gaps, 0, w.id).is_empty():
-		_note = "A word cannot contain itself, or be that deep."
+		_note = "A word cannot contain itself, or be that deep or that long."
 
 
 func _take_step(i: int) -> void:
@@ -559,7 +559,7 @@ func _button(label: String, r: Rect2, does: Callable) -> void:
 	_spots.append({rect = r, does = does})
 
 
-const SHAPES := "None of these is written down as a spell. They follow from the words. Loose and thrown, magic spreads into a wave. With a hole, it streams out as a beam. Turning, it is a whirlwind. Rooted, it is a pool, and pushed after that, a wall. In a shell it all comes out at once. What is pulled but not thrown stays by your side. If it is sealed and has a hole as well, it leaks at whoever comes near, and looks alive."
+const SHAPES := "None of these is written down as a spell. They follow from the words. Loose and thrown, magic spreads into a wave. With a hole, it streams out as a beam. Turning, it is a whirlwind. Rooted, it is a pool, and pushed after that, a wall. In a shell it all comes out at once. What is pulled but not thrown stays by your side. Sealed, with a hole and a pull, it leaks at whoever comes near, and looks alive: beside you, or where you root it, or off on its own when you throw it."
 const LAYERS := "A Gather after a Shell starts something new, and what you finished waits beside it. When you let go, it goes inside the new thing, if that turns, pulls or is rooted. So a tornado can carry fireballs, and a ball can open into a thing that throws them."
 const SHIELDS := "Say Shell with empty hands, and a shield stands where you look. It takes harm until it breaks, and what is left of the blow goes on. Every Pull makes it half as big, twice as strong, and gone twice as fast, so a small one needs the right moment. Shell again mends it, Gather takes it down. It covers one side only: tornadoes, pools and what comes from behind go past it."
 

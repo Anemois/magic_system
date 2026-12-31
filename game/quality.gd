@@ -12,3 +12,4 @@ static func apply(level: int, viewport: Viewport, lights: LightDirector) -> void
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][level], true)
 	lights.shadow_lights = [0, 1, 2][level]
 	Fx.density = [0.55, 0.85, 1.0][level]
+	Storm.share = [0.25, 0.6, 1.0][level]

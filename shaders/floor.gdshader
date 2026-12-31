@@ -3,6 +3,7 @@ shader_type spatial;
 // on every slab, which costs far less than real reflections.
 
 #include "toon_light.gdshaderinc"
+#include "scars.gdshaderinc"
 
 uniform vec3 stone_a : source_color = vec3(0.43, 0.38, 0.50);
 uniform vec3 stone_b : source_color = vec3(0.54, 0.47, 0.57);
@@ -47,10 +48,11 @@ void fragment() {
 	float brass = 1.0 - smoothstep(0.045, 0.045 + fwidth(line) + 0.002, line);
 	c = mix(c, inlay, brass);
 
+	vec3 glow = scarred(c, scars_at(world_pos.xz), world_pos.xz, edge);
 	ALBEDO = c;
 	SPECULAR = 0.0;
 	ROUGHNESS = 0.3;
-	EMISSION = c * sky_tint * fill;
+	EMISSION = c * sky_tint * fill + glow;
 	if (air_shown > 0.0) {
 		float mana = texture(air_map, (world_pos.xz - air_room.xy) * air_room.zw).r;
 		float bands = floor(clamp(mana * 1.1, 0.0, 2.0) * 6.0 + 0.5 * vnoise(world_pos.xz * 1.7 + TIME * 0.12)) / 6.0;

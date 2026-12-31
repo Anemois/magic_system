@@ -23,6 +23,7 @@ class Look:
 	var age := 0.0
 	var way := Vector3.FORWARD             # where the last blow came from, or a spirit looks
 	var struck := 0.0
+	var spark := 0.0                       # until the next bit of lightning or shower
 
 var fx: Fx
 var lights: LightDirector
@@ -139,8 +140,10 @@ func paint(b: SpellBody, at: Vector3, drift: Vector3, held: bool, delta: float) 
 	if fast > 1.0 and not held:
 		k.facing = Basis.looking_at(speed / fast, Vector3.UP if absf(speed.y / fast) < 0.95 else Vector3.RIGHT)
 	var wide := radius_of(total) * (1.0 if held else 1.45) * (1.0 + (b.size - 1.0) * 0.35)
-	if held and _crowd > 8:
-		wide *= 0.75
+	if held:
+		wide = 0.24 * (1.0 - exp(-wide / 0.24)) * 1.12      # a lot of it must not hide the fight
+		if _crowd > 8:
+			wide *= 0.75
 	if b.bound() and not b.lives() and not held:
 		wide *= 0.72
 	k.size = lerpf(k.size, wide, 1.0 - exp(-18.0 * delta))
@@ -205,6 +208,41 @@ func forget_shield(who: int) -> void:
 	_panes.erase(who)
 
 
+## What a spell does to the floor below it. The mark grows while it stays.
+func _touch_floor(state: int, at: Vector3, radius: float, delta: float, fast := 9.0) -> void:
+	var what := FloorMemory.trace(state)
+	if what.r + what.g + what.b > 0.0:
+		fx.scars.mark(at, radius, what, 1.0 - exp(-fast * delta))
+
+
+## True every now and then, so that lightning comes in jumps.
+func _again(k: Look, every: float, delta: float) -> bool:
+	k.spark -= delta
+	if k.spark > 0.0:
+		return false
+	k.spark = every * randf_range(0.6, 1.4)
+	return true
+
+
+## Charge reaches for the floor and for the columns.
+func _reach_out(p: Vector3, far: float, width: float) -> void:
+	var a := randf() * TAU
+	var to := Vector3(p.x + cos(a) * far * randf(), 0.03, p.z + sin(a) * far * randf())
+	for c in HallPlan.pillars():
+		var way := Vector2(p.x - c.x, p.z - c.y)
+		if way.length() < far * 1.6 + c.z and randf() < 0.7:
+			way = way.normalized() * c.z
+			to = Vector3(c.x + way.x, randf_range(0.5, 4.0), c.y + way.y)
+	fx.fork(p, to, width, 0.4, 0.18)
+	if to.y < 0.5:
+		fx.scars.mark(to, 0.8, Color(0.15, 0.0, 0.9))
+	fx.streak(to, Vector3(randf_range(-2, 2), randf_range(1, 4), randf_range(-2, 2)), 0.6, 0.35, Fx.SPARK[SpellBody.State.BOLT], -8.0, 0.6)
+
+
+func _zaps(state: int) -> bool:
+	return state == SpellBody.State.BOLT or state == SpellBody.State.STORM or state == SpellBody.State.PLASMA
+
+
 func _paint_beam(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 	var state := int(b.state)
 	var end: Vector3 = b.pos + aims.get(b.caster, b.facing) * b.line
@@ -216,12 +254,26 @@ func _paint_beam(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 	var flat := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
 	var grown := clampf(k.age * 14.0, 0.1, 1.0)
 	var last := clampf(b.bulk() / maxf(b.flow * 0.18, 0.01), 0.15, 1.0)      # it thins out at the end
-	var r := (0.10 + 0.020 * sqrt(b.flow)) * b.size * last
+	var r := (0.12 + 0.022 * sqrt(b.flow) + 0.012 * sqrt(b.bulk())) * b.size * last
 	_put("beam", Transform3D(flat.scaled_local(Vector3(r, r, long * grown)), p), Color(long * grown, 1.15, state, b.id % 17))
-	_put("ribbon", Transform3D((flat * Basis(Vector3.UP, PI)).scaled_local(Vector3(r * 2.4, r * 2.4, long * grown)), p), Color(long * 0.55, 1.1, state, b.id % 23))
-	_put("core", Transform3D(flat.scaled(Vector3.ONE * r * 1.7), p), Color(0.0, 1.1, state, b.id % 11))
+	if not _zaps(state):                          # lightning has its own threads, below
+		_put("ribbon", Transform3D((flat * Basis(Vector3.UP, PI)).scaled_local(Vector3(r * 2.4, r * 2.4, long * grown)), p), Color(long * 0.55, 1.1, state, b.id % 23))
+	_put("core", Transform3D(flat.scaled(Vector3.ONE * r * 1.15), p), Color(0.0, 0.6 if _zaps(state) else 1.0, state, b.id % 11))
 	k.owed = minf(k.owed + 90.0 * Fx.density * delta, 8.0)
 	var tip := p + way * long * grown
+	if _zaps(state) and randf() < delta * 40.0:
+		fx.fork(p + way * 0.3, tip, 0.05 + r * 0.14, 0.9, 0.13)
+	var on := randf()                            # it marks the floor all along, most where it ends
+	_touch_floor(state, p + way * long * on, 1.3 * on + 0.5, delta * 3.0)
+	if tip.y < 1.8:
+		_touch_floor(state, tip, 2.2, delta)
+	if _again(k, 0.13, delta):
+		fx.spray(tip - way * 0.1, Fx.SPARK[state], 7.0, 8.0, -way + Vector3(0, 0.5, 0), 0.9, 0.95, 0.6)
+		if _zaps(state):
+			_reach_out(tip - way * 0.2, 2.6, 0.05)
+			_reach_out(p + way * long * randf_range(0.3, 0.9), 2.2, 0.035)
+		elif state == SpellBody.State.ICE and tip.y < 1.6 and randf() < 0.35:
+			fx.spikes(tip - way * 0.4, 0.5, 0.45, 2.6)
 	while k.owed >= 1.0:
 		k.owed -= 1.0
 		var out := fx.any_way()
@@ -245,7 +297,14 @@ func _paint_wave(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 	var flat := Basis.looking_at(way, Vector3.UP)
 	_put("wave", Transform3D(flat.scaled_local(Vector3(half, high, 1.0)), Vector3(p.x, 0.0, p.z)), Color(k.age, clampf(0.6 + b.bulk() * 0.1, 0.6, 1.1), state, b.id % 19))
 	_put("ground", Transform3D(flat.scaled_local(Vector3(half * 1.05, 1, 0.9)), Vector3(p.x, 0.024, p.z) - way * 0.5), Color(state, 0.6, 0, b.id % 13))
-	k.owed = minf(k.owed + minf(FLAMES_PER_SECOND / _burning, 100.0) * Fx.density * delta, 8.0)
+	for i in 2:
+		_touch_floor(state, Vector3(p.x, 0.0, p.z) + flat * Vector3(randf_range(-0.8, 0.8) * half, 0, 0), 1.6, delta * 3.0)
+	if _again(k, 0.12, delta):
+		if _zaps(state):
+			_reach_out(Vector3(p.x, high * 0.8, p.z) + flat * Vector3(randf_range(-0.7, 0.7) * half, 0, 0), 2.0, 0.045)
+		elif state == SpellBody.State.ICE:
+			fx.spikes(Vector3(p.x, 0, p.z) + flat * Vector3(randf_range(-0.7, 0.7) * half, 0, 0.4), 0.55, 0.5, 2.4)
+	k.owed = minf(k.owed + minf(FLAMES_PER_SECOND / _burning, 130.0) * Fx.density * delta, 8.0)
 	while k.owed >= 1.0:
 		k.owed -= 1.0
 		var x := randf_range(-1.0, 1.0)
@@ -265,6 +324,9 @@ func _paint_veil(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 	var wide := b.breadth()
 	var deep := b.depth()
 	var foot := Vector3(p.x, 0.0, p.z)
+	_touch_floor(state, foot + flat * Vector3(randf_range(-0.8, 0.8) * wide, 0, 0), 1.5, delta * 2.0)
+	if _zaps(state) and _again(k, 0.2, delta):
+		_reach_out(foot + flat * Vector3(randf_range(-0.8, 0.8) * wide, b.tall() * randf_range(0.4, 1.0), 0), 2.0, 0.04)
 	_put("ground", Transform3D(flat.scaled_local(Vector3(wide + 0.5, 1, deep + 0.5)), foot + Vector3(0, 0.023, 0)), Color(state, 0.9, 0, b.id % 31))
 	if state == SpellBody.State.ICE:
 		var left := clampf(b.bulk() / 4.0, 0.45, 1.0)
@@ -299,7 +361,7 @@ func _paint_spirit(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3
 	var state := int(b.main_state())
 	if state == SpellBody.State.RAW and not b.kids.is_empty():
 		state = int(b.kids[0].main_state())
-	var s := (0.13 + 0.075 * sqrt(maxf(b.total_mana(), 0.0))) * (0.55 if held else 1.0) * lerpf(1.0, b.size, 0.5) * clampf(k.age * 3.0, 0.2, 1.0)
+	var s := (0.13 + 0.075 * sqrt(maxf(b.total_mana(), 0.0))) * (0.55 if held else (1.0 if b.bound() else 1.25)) * lerpf(1.0, b.size, 0.5) * clampf(k.age * 3.0, 0.2, 1.0)
 	var eye := get_viewport().get_camera_3d()
 	if eye != null and not held:                  # small while it goes past your eyes
 		s *= clampf(eye.global_position.distance_to(p) / 2.8, 0.3, 1.0)
@@ -320,6 +382,10 @@ func _paint_spirit(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3
 		for i in 5:
 			var a := k.age * 0.8 + TAU * i / 5.0
 			_put("crystal", Transform3D(Basis(Vector3.UP, a).scaled(Vector3(0.16, 0.45, 0.16) * s), at + Vector3(cos(a) * 0.9, 1.15, sin(a) * 0.9) * s), Color(0, 1.0, 0, 0))
+	if not held:
+		_touch_floor(state, p, 1.3 + s, delta, 3.0)
+		if _zaps(state) and _again(k, 0.35, delta):
+			_reach_out(at, 2.0, 0.03)
 	_shed(state, at - Vector3(0, s * 0.5, 0), s * 0.6, k, true, speed.limit_length(6.0) * 0.4, delta, 2 if held else 1)
 
 
@@ -392,6 +458,11 @@ func _paint_body(b: SpellBody, p: Vector3, k: Look, held: bool, speed: Vector3, 
 			fx.streak(p + way * k.size * 0.7, carried + way * 1.6, 0.35, 0.16, Fx.SPARK[SpellBody.State.BOLT], 0.0, 0.6)
 	if b.is_shell:
 		_paint_shells(b, p, k, held, delta)
+	if not held and p.y < 3.0 and _crowd <= 30:
+		var under := int(b.main_state())
+		_touch_floor(under, p, 0.7 + k.size * 2.6, delta, 14.0 if fast > 3.0 else 4.0)
+		if _zaps(under) and _again(k, 1.4 if b.bound() else (0.10 if fast > 3.0 else 0.5), delta):
+			_reach_out(p, 1.8, 0.02 + 0.05 * k.size)
 	if not held and _crowd <= 24 and not b.bound():
 		_trail(int(layers[0].things[0].state), p, k, fast, k.size * 1.5)
 	if b.bound() and not held and layers[0].things[0].volts() > 0.35 and not b.is_shell:
@@ -406,6 +477,8 @@ func _paint_core(state: int, at: Vector3, s: float, k: Look, tail: float, held: 
 		_put("crystal", Transform3D(turned.scaled(Vector3.ONE * s * 1.15), at), Color(0, 1.0, 0, 0))
 		return
 	var bright := 0.75 if state == SpellBody.State.RAW else hot
+	if held and _zaps(state):
+		bright *= 0.55
 	var shrink := 0.78 if state == SpellBody.State.RAW else 1.0
 	_put("core", Transform3D(k.facing.scaled(Vector3.ONE * s * shrink), at), Color(tail if state != SpellBody.State.RAW else tail * 0.5, bright, state, s))
 
@@ -487,6 +560,19 @@ func _paint_whirl(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -
 	var grown := clampf(k.age * 1.5, 0.12, 1.0)
 	_put("funnel", Transform3D(Basis.from_scale(Vector3(reach * grown, high * grown, reach * grown)), Vector3(p.x, 0.0, p.z)), Color(b.spin, solid, state, b.id % 23))
 	_put("ground", Transform3D(Basis.from_scale(Vector3(reach, 1, reach) * 0.9 * grown), Vector3(p.x, 0.025, p.z)), Color(state, 0.55, 0, b.id % 13))
+	_touch_floor(state, p, reach * 1.5 + 0.4, delta)
+	if _zaps(state) and _again(k, 0.16, delta):     # lightning lives in it
+		var top := Vector3(p.x, high * 0.9, p.z) + fx.any_way() * reach * 0.6
+		if randf() < 0.5:
+			fx.fork(top, Vector3(p.x + randf_range(-1, 1) * reach, 0.03, p.z + randf_range(-1, 1) * reach), 0.05, 0.8, 0.2)
+		else:
+			_reach_out(Vector3(p.x, high * randf_range(0.3, 0.9), p.z), reach + 2.2, 0.045)
+	elif state == SpellBody.State.ICE and _again(k, 0.35, delta):
+		fx.spikes(p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * reach * 0.6, 0.45, 0.4, 2.2)
+	if randf() < delta * 14.0 * Fx.density:         # and stones fly round it
+		var turn := randf() * TAU
+		var from := Vector3(cos(turn), 0.0, sin(turn))
+		fx.chunk(Vector3(p.x, 0.1, p.z) + from * reach * 0.8, Vector3(-from.z, 0, from.x) * signf(b.spin) * randf_range(3.0, 6.0) + Vector3(0, randf_range(2.5, 6.0), 0), randf_range(0.05, 0.16), 1.6, Color(0.24, 0.20, 0.30), -5.0, 0.4)
 	# Things thrown round by the wind
 	k.owed = minf(k.owed + minf(FLAMES_PER_SECOND / _burning, 110.0) * Fx.density * delta, 8.0)
 	while k.owed >= 1.0:
@@ -506,6 +592,9 @@ func _paint_whirl(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -
 func _paint_patch(b: SpellBody, p: Vector3, k: Look, delta: float) -> void:
 	var r := b.reach() * clampf(k.age * 3.0 + 0.2, 0.0, 1.0)
 	var state := int(b.state)
+	_touch_floor(state, p, r * 1.7 + 0.3, delta, 4.0)
+	if _zaps(state) and _again(k, 0.3, delta):
+		_reach_out(p + Vector3(randf_range(-0.6, 0.6) * r, 0.05, randf_range(-0.6, 0.6) * r), r + 1.6, 0.035)
 	_put("ground", Transform3D(Basis.from_scale(Vector3(r, 1, r) * 1.15), Vector3(p.x, 0.022 + b.id % 7 * 0.0015, p.z)), Color(state, clampf(b.bulk(), 0.25, 1.0), 0, b.id % 31))
 	if state == SpellBody.State.ICE:
 		for i in 5:                                # a ring of ice teeth

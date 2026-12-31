@@ -127,6 +127,12 @@ func _test_steering() -> void:
 	var at: Vector3 = game.me.pos
 	await _keys([[KEY_SPACE, 0.4]])
 	_check("dash goes back when you stand still", game.me.pos.z > at.z + 2.0, "%.1f m" % (game.me.pos.z - at.z))
+	p.dashes = Player.DASHES
+	var went := 0
+	for i in 5:
+		went += int(p.dash())
+		await create_timer(Player.DASH_TIME + 0.08).timeout
+	_check("two dashes in a row, then you have to wait", went == 2 and p.dashes < 1.0, "%d of 5" % went)
 
 	game.settings.put("style", 0, false)
 	await create_timer(0.8).timeout

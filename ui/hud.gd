@@ -21,7 +21,7 @@ var sim: SpellSim
 var book: Spellbook
 var lock_at := Vector2.INF                  # where the target you point at is on screen
 var lock_size := 60.0
-var dash_ready := 1.0
+var dashes := 2.0                           # how many are left, and how much of the next
 var down := 0.0                             # 1 when the camera is down to aim
 var cursor := Vector2.ZERO
 var aiming_high := false                    # holding the button without coming down
@@ -428,18 +428,18 @@ func _draw_incoming() -> void:
 	var me := sim.casters[0]
 	var from := me.pos + Vector3(0, Shield.HIGH, 0)
 	for b in sim.world:
-		if b.caster == 0 or b.planted or b.bound() or b.streams or b.splinter or b.is_field() or b.opened:
+		if b.caster == 0 or b.planted or b.bound() or b.roams() or b.streams or b.splinter or b.is_field() or b.opened:
 			continue
 		var d := b.pos.distance_to(from) - Shield.AWAY
-		if d > 7.5 or (from - b.pos).dot(b.vel) <= 0.0 or camera.is_position_behind(b.pos):
+		if d > 11.0 or (from - b.pos).dot(b.vel) <= 0.0 or camera.is_position_behind(b.pos):
 			continue
 		var at := camera.unproject_position(b.pos)
 		var force := Shield.force_of(b)
 		var hue := Color("ffd24a") if me.hand.is_empty() else Color(PAPER, 0.35)
 		if me.shield != null:
 			hue = Color("6fd8ff") if me.shield.health >= force else RED
-		var r := 40.0 + maxf(d, 0.0) * 42.0
-		var a := (1.0 - smoothstep(5.0, 7.5, d)) * hue.a
+		var r := 40.0 + maxf(d, 0.0) * 28.0
+		var a := (1.0 - smoothstep(8.0, 11.0, d)) * hue.a
 		draw_arc(at, 40.0, 0.0, TAU, 40, Color(INK, 0.5 * a), 6.0, true)
 		draw_arc(at, 40.0, 0.0, TAU, 40, Color(hue, 0.55 * a), 2.0, true)
 		draw_arc(at, r, 0.0, TAU, 56, Color(INK, 0.5 * a), 6.0, true)
@@ -646,9 +646,12 @@ func _draw_hand_line(at: Vector2) -> void:
 			text += ", about to crack" if most > 0.8 else ", straining"
 	if text != "":
 		_label(_display, at, text, 38, PAPER, -1)
-	if dash_ready < 1.0:
-		draw_rect(Rect2(size.x / 2.0 - 50.0, size.y - 42.0, 100.0, 7.0), Color(INK, 0.8))
-		draw_rect(Rect2(size.x / 2.0 - 48.0, size.y - 40.0, 96.0 * dash_ready, 3.0), Color("cbb8ff"))
+	if dashes < Player.DASHES:
+		for i in Player.DASHES:
+			var r := Rect2(size.x / 2.0 + (i - Player.DASHES / 2.0) * 58.0 + 2.0, size.y - 43.0, 54.0, 9.0)
+			draw_rect(r, Color(INK, 0.8))
+			var full := clampf(dashes - i, 0.0, 1.0)
+			draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(50.0 * full, 5.0)), Color("cbb8ff") if full >= 1.0 else Color("cbb8ff", 0.45))
 
 
 func _draw_result() -> void:

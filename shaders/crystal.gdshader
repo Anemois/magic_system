@@ -10,6 +10,7 @@ varying flat float power;
 void vertex() {
 	world_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	power = INSTANCE_CUSTOM.y;
+	VERTEX *= mix(0.22, 1.0, smoothstep(0.5, 1.7, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD)));      // not in your eyes
 }
 
 void fragment() {

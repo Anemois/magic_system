@@ -33,7 +33,7 @@ The left hand casts, the right hand does the rest. There are two ways to play. S
 | Key | Does |
 |---|---|
 | 12 keys on the left | The words. The tiles on screen sit where the keys do |
-| Space | Dash (adds some heat). Shakes off spells that hunt you |
+| Space | Dash. You have two, and one comes back every 3.2 seconds, so keep one for the spell that matters. A dash adds heat (more with full hands), ends your beam, and shakes off spells that hunt you |
 | Tab | Spellbook: every word, your notebook of reactions, and the laws |
 | F10 | Lab view, then slow motion, then off (practice only) |
 | ` | Make a word: press it, say some words, press it again (practice only) |
@@ -65,6 +65,7 @@ Esc opens them. The page stays on one side, so you can see what a camera setting
 - First to two rounds. Health is 25, a plain fireball takes about 5.
 - **Mana is in the air.** Each Gather takes it from where you stand, so the air there runs thin and you have to move. It is richest over the star in the floor. The floor glows and sparks drift where there is mana, and the bar at the bottom shows how much is left where you are. What a spell uses goes back into the air where it ends.
 - The opponent has the same words, heat, laws and air as you, and its words appear over its head so you can see what is coming. A stronger one is quicker, aims better, and dodges and shields more often. A Master also takes notes: a spell of yours that hurt it can come back at you.
+- **Full hands are heavy.** With more than three Gathers in your hands they cool slower and you walk slower, the more the worse. A hit shakes them, and a big spell can burst from it. So a huge spell is a risk that needs cover, and a mage who stands there gathering is the one to hit now.
 - You can be burning (slower to cool your hands), frozen (you cannot walk), soaked (lightning hurts more), pushed and thrown.
 
 ### The shield
@@ -108,16 +109,18 @@ What they make together is not listed in the code either. Each line is a plain c
 | Words | Become | Because |
 |---|---|---|
 | Push, loose | A wave | Nothing holds it together, so it spreads |
-| Pierce, loose | A beam | It streams out of the hole and follows your aim |
+| Pierce, loose | A beam | It streams out of the hole and follows your aim. What fits through the hole each second is always the same, so more mana makes it last longer, not hit harder. It runs through your hands: your next word ends it, and so does a dash or a hard hit |
 | Spin, loose | A whirlwind | |
 | Root, loose | A pool, and with Push a wall | It cannot fly, so it grows. Ice is solid |
 | Pull and Push | A hunter | It bends towards others, and they towards it |
 | Pull, not thrown | A companion | It is drawn to whoever holds it: you |
 | Pull and Spin, not thrown | Orbs that circle you | Charge zaps whoever comes near, or strikes where you aim when you shoot with empty hands |
-| Shell, Pierce, Pull, not thrown | A spirit | It leaks through its hole, and its pull turns the leak towards whoever comes near |
+| Shell, Pierce, Pull | A spirit | It leaks through its hole, and its pull turns the leak towards whoever comes near. Not thrown, it stays beside you |
+| and then Root | A spirit that stays here | It guards the place where you let it go. With a Push after the Root it stands where you look, up to 6 metres away |
+| and then Push | A spirit that goes away | It finds somebody, wherever they are, and circles them. Away from you it is slower and lives shorter |
 | Shell, Root | A trap | It opens when someone is close |
 
-Every one of them has a price. Pull makes a spell hunt, and also makes it react faster, press harder on its shell and burst smaller: a big hunting fireball cracks after six metres unless it has two walls. A spirit needs three words more than a fireball and does about as much harm, only slowly and without your aim.
+Every one of them has a price. Pull makes a spell hunt, and also makes it react faster, press harder on its shell and burst smaller: a big hunting fireball cracks after six metres unless it has two walls. A spirit needs three words more than a fireball and does about as much harm, only slowly and without your aim. Several spirits share your one will, so each of them acts less often. They can be shot down.
 
 ### Layers
 
@@ -128,6 +131,8 @@ A Gather after a Shell starts something new. What you finished waits beside it, 
 | Gather Kindle Shell Push | Fireball |
 | Gather Gather Kindle Pierce Push Push | Fire beam |
 | Gather Gather Kindle Shell Pierce Pull | Fire spirit |
+| Gather Gather Charge Shell Pierce Pull Push | A lightning spirit that goes after somebody |
+| Gather Gather Freeze Shell Pierce Pull Root Push | An ice spirit that guards a place |
 | Gather Gather Charge Pull Spin Split | Two spark orbs |
 | Gather Gather Freeze Kindle Push | Tidal wave |
 | Gather Gather Freeze Root Push | Ice wall |
@@ -174,6 +179,10 @@ Put one thing in a shell and wrap another round it, and you have a heart and a c
 
 Pull sets the pace of the whole thing.
 
+### What it does to the hall
+
+The hall feels strong magic, in your hands or in the air. Ice brings snow through the whole room, frost over the floor and up the columns, and spikes where it strikes. Fire leaves glowing cracks and fills the air with embers. Charge jumps to the columns, crawls through the seams of the floor, and calls lightning from the ceiling. The lanterns sink while somebody holds a great spell, stones leave the ground round their feet, and the rings above the star turn faster. None of this changes the rules, so what you see is always decoration for what is really there.
+
 ### The lab
 
 F10 shows the amounts in every layer, how close each shell is to breaking, and what happened when. F10 again runs everything at a quarter of its speed, a third time closes it.
@@ -200,7 +209,7 @@ Your hands steady a spell, so things age at a quarter of their speed while you h
 |---|---|
 | `rules/` | The laws of magic, with no graphics. `words.gd` has names, heat and texts. `laws.gd` has what matter does, `forms.gd` what the mixes of words do once they are let go, `shield.gd` the shield, `counter.gd` spells that meet in the air, `air.gd` the mana in the room. `spell_sim.gd` has casting, flying and hitting |
 | `game/` | Mage, player (mouse, walking, aiming), `spellbook.gd` (keys, your own words, finds), `word_player.gd` (says and records your own words), the opponent (`rival.gd`), rounds (`duel.gd`), the trainer, dummies, hall, camera, lights, and `main.gd`, which connects everything. `settings.gd` is the list of all options: a new option is one line there and one in `main.gd`. `hall_plan.gd` has the measurements of the room |
-| `fx/` | `fx.gd` makes every effect |
+| `fx/` | `fx.gd` makes every effect. `storm.gd` is the weather that strong magic makes in the hall, `floor_memory.gd` what it leaves on the floor |
 | `shaders/` | Cartoon light, ink lines, spells, particles |
 | `ui/` | First page, word tiles, health, heat ribbon, spellbook, lab, settings page |
 | `audio/` | Sounds, all made by `tools/build_sounds.py` |
@@ -221,7 +230,10 @@ Ask first whether it follows from the ones there are. Haste, Slow, Seek, Orbit, 
 - `spell_painter.gd` draws all spells with at most twelve draw calls, however many there are.
 - The mana in the air is one draw call of sparks and a picture of 17 by 32 dots that the floor reads too.
 - The word tiles are only drawn again when one changes.
-- `fx.gd` keeps every particle in three shared systems with a fixed size. When much is going on, each blast gets fewer particles.
+- `fx.gd` keeps single particles in three shared systems with a fixed size. When much is going on, each blast gets fewer particles.
+- Showers of sparks, ice splinters, spikes, pillars of flame and lightning with its branches are whole meshes that work out their own movement in the vertex shader. Each is one draw call, however many sparks it has, and there is a fixed number of each.
+- Snow, embers, sparks and rain are one draw call together. Each flake finds its place from its own luck and the time, in a box round the camera. Quality sets how many there are.
+- The floor's memory is one small picture (216 by 392 dots) that is painted on and slowly faded, never drawn anew. A hundred frozen and burnt places cost the same as none.
 - At most 32 things fit in the hands and 72 in the air. The thinnest fade first. Pieces under 0.25 mana cannot be split.
 - `light_director.gd` allows 7 spell lights at once. Only 0, 1 or 2 of them cast shadows, depending on quality.
 - From up high, the roof, the gallery and the columns in front of you move out of the way in the vertex shader (`toon.gdshader`), which costs almost nothing.
@@ -241,6 +253,7 @@ godot --headless -s tests/test_match.gd                     first person, walkin
 godot --headless -s tests/worth.gd                          is there a word that is always worth saying? (5 minutes)
 godot --headless -s tests/worth.gd -- GKSP GGKSJV           harm for the time these spells take
 godot --headless -s tests/duels.gd -- 12                    opponents of every strength against each other
+godot --headless -s tests/habits.gd -- 12                    ways to win without thinking, played against every opponent
 godot --headless -s tests/try_spells.gd -- GKSP GGKJPP      what a written spell does
 godot --headless -s tests/layers.gd -- GGK K SGF F S       a table of hearts and coats
 godot --headless -s tests/random_spells.gd -- 3000          casts random spells and lists the oddest
@@ -249,6 +262,10 @@ godot --headless -s tests/random_spells.gd -- 3000          casts random spells 
 `-- --set=aim_view:1,volume:0.2` after the usual command starts the game with those settings. `-- --duel=1` goes straight to an Adept.
 
 Spells are written with one letter per word: G Gather, K Kindle, F Freeze, Z Charge, C Chill, S Shell, J Pierce, X Split, P Push, V Pull, O Spin, R Root.
+
+## Safety
+
+The game opens no connection, runs no other program and loads no code from outside. It reads three things that you could change or get from somebody: its settings, its spellbook and a recipe you paste. All three are read as plain text and checked, and a damaged or hostile one is ignored or cut short (see `tests/test_game.gd`). The exe is not signed, so Windows warns about it when it was downloaded.
 
 ## Licences
 

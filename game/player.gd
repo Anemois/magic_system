@@ -11,11 +11,13 @@ extends Node
 ## as you turn. Right click starts it anew, so a click alone stops you.
 
 const PACE := 5.2
+const HEAVY := 30.0                        # a big spell in your hands slows you down
 const PACE_CASTING := 3.9                   # slower with a spell in your hands
 const PACE_AIMING := 2.7                    # and slower still while you aim
 const DASH_SPEED := 17.0
 const DASH_TIME := 0.20
-const DASH_REST := 0.85
+const DASH_REST := 3.2                      # seconds until one comes back
+const DASHES := 2
 const LINGER := 0.16                        # stays down this long to see the shot leave
 const AIM_SPEED := 0.0020                   # radians per pixel of mouse movement
 const TURN_SPEED := 0.0045
@@ -59,7 +61,7 @@ var _let_go := false
 var _held := 0.0                            # how long the button has been down up high
 var _linger := 0.0
 var _dash_left := 0.0
-var _dash_rest := 0.0
+var dashes := float(DASHES)                 # how many are left
 var _dash_way := Vector3.ZERO
 var _stuck := 0.0
 var _posts: Array[Vector3] = []             # x, z, radius of what you walk round
@@ -86,7 +88,7 @@ func place(at: Vector3, yaw: float) -> void:
 	walk_held = false
 	stand()
 	_dash_left = 0.0
-	_dash_rest = 0.0
+	dashes = DASHES
 	cancel()
 	rig.follow = at
 	rig.yaw = yaw
@@ -218,7 +220,7 @@ func _go_up() -> void:
 
 
 func dash() -> bool:
-	if _dash_rest > 0.0 or held or caster.stuck():
+	if dashes < 1.0 or _dash_left > 0.0 or held or caster.stuck():
 		return false
 	var there: Vector3
 	if rig.want_low:                            # no cursor down here: along your walk, or away
@@ -230,18 +232,25 @@ func dash() -> bool:
 		return false
 	_dash_way = there.normalized()
 	_dash_left = DASH_TIME
-	_dash_rest = DASH_REST
+	dashes -= 1.0
 	if goal != Vector3.INF and (goal - caster.pos).dot(_dash_way) < 0.0:
 		goal = Vector3.INF                      # do not run straight back
 	dashed.emit(_dash_way)
 	return true
 
 
+## How fast somebody walks with what they have in their hands.
+static func pace_of(c: Caster) -> float:
+	if c.hand.is_empty() and c.shield == null:
+		return PACE
+	return PACE_CASTING * HEAVY / (HEAVY + maxf(0.0, c.carries() - SpellSim.LIGHT))
+
+
 # --- every frame -----------------------------------------------------------
 
 func update(delta: float) -> void:
 	delta = minf(delta, 0.1)
-	_dash_rest = maxf(0.0, _dash_rest - delta)
+	dashes = minf(DASHES, dashes + delta / DASH_REST)
 	if drawing:
 		_drawn += delta
 		if _pen.length() > ARROW_REST or _drawn >= ARROW_WAITS:      # until then the old one counts
@@ -287,13 +296,13 @@ func _walk(delta: float) -> void:
 	if held or caster.stuck():
 		pass
 	elif first:
-		wish = walk_way * (PACE if caster.hand.is_empty() and caster.shield == null else PACE_CASTING)
+		wish = walk_way * pace_of(caster)
 	elif goal != Vector3.INF:
 		var left := Vector2(goal.x - caster.pos.x, goal.z - caster.pos.z).length()
 		if left < 0.12:
 			goal = Vector3.INF
 		else:
-			var pace := PACE_AIMING if rig.want_low or aiming else (PACE_CASTING if not caster.hand.is_empty() else PACE)
+			var pace := PACE_AIMING if rig.want_low or aiming else pace_of(caster)
 			wish = _way_to(goal) * minf(pace, left * 9.0)
 	wish *= caster.tempo                         # slow and fast magic does this to your legs
 	if _dash_left > 0.0:

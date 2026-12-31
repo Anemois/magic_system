@@ -27,12 +27,15 @@ const SPELLS: Array[Dictionary] = [
 	{spell = "GKSVP", from = 5.0, to = 12.0, worth = 0.8, level = 1},
 	{spell = "GGZVOX", from = 0.0, to = 9.0, worth = 1.1, free = "orbs", level = 1},
 	{spell = "GGKSJV", from = 0.0, to = 12.0, worth = 0.9, free = "spirit", level = 1},
+	{spell = "GKSJVP", from = 4.0, to = 20.0, worth = 0.7, free = "spirit", level = 1},
 	{spell = "GGFKP", from = 3.0, to = 9.0, worth = 0.9, sets = "wet", level = 1},
 	{spell = "GGKSSVP", from = 4.0, to = 12.0, worth = 1.0, level = 2},
 	{spell = "GGKKSSP", from = 5.0, to = 10.0, worth = 1.7, wants = "frozen", level = 2},
 	{spell = "GGZJPP", from = 3.0, to = 13.0, worth = 1.5, wants = "wet", level = 2},
 	{spell = "GGFKZSSP", from = 4.0, to = 9.0, worth = 1.3, level = 2},
 	{spell = "GGZSJV", from = 0.0, to = 20.0, worth = 1.0, free = "spirit", level = 2},
+	{spell = "GGZSJVP", from = 4.0, to = 20.0, worth = 0.9, free = "spirit", level = 2},
+	{spell = "GGKSJVRP", from = 4.0, to = 9.0, worth = 0.8, free = "spirit", level = 2},
 	{spell = "GKSXGKOP", from = 3.0, to = 9.0, worth = 1.0, level = 2},
 	{spell = "GGFFSVP", from = 4.0, to = 12.0, worth = 0.9, level = 2},
 ]
@@ -57,7 +60,8 @@ var _next_word := 0.0
 var _shoot_at := 0.0
 var _goal := Vector3.ZERO
 var _look_again := 0.0
-var _dash_rest := 0.0
+var _dashes := float(Player.DASHES)
+var _beamed := {}                           # beams it has made up its mind about
 var _dash_left := 0.0
 var _dash_way := Vector3.ZERO
 var _answered := {}                         # and how it will meet them: Pulls on its shield, or -1
@@ -91,7 +95,8 @@ func ready_for_round() -> void:
 	_answered.clear()
 	_guard_until = 0.0
 	_dash_left = 0.0
-	_dash_rest = 0.0
+	_dashes = Player.DASHES
+	_beamed.clear()
 	_dodge_until = 0.0
 	_goal = me.pos
 	_foe_was = foe.pos
@@ -113,7 +118,7 @@ func study(spell: String) -> bool:
 func update(dt: float) -> void:
 	_foe_pace = _foe_pace.lerp((foe.pos - _foe_was) / maxf(dt, 0.001), 1.0 - exp(-8.0 * dt))
 	_foe_was = foe.pos
-	_dash_rest = maxf(0.0, _dash_rest - dt)
+	_dashes = minf(Player.DASHES, _dashes + dt / Player.DASH_REST)
 	if awake and not me.body.beaten():
 		_watch()
 		_cast()
@@ -133,8 +138,7 @@ func _walk(dt: float) -> void:
 		var way := _dodge if now < _dodge_until else _goal - me.pos
 		way.y = 0.0
 		if way.length() > 0.25 or now < _dodge_until:
-			var pace := Player.PACE if me.hand.is_empty() and me.shield == null else Player.PACE_CASTING
-			wish = way.normalized() * pace * float(level.pace) * me.tempo
+			wish = way.normalized() * Player.pace_of(me) * float(level.pace) * me.tempo
 	if _dash_left > 0.0 and not me.stuck():
 		_dash_left -= dt
 		velocity = _dash_way * Player.DASH_SPEED
@@ -166,7 +170,9 @@ func _good_spot() -> Vector3:
 		if not _clear(spot, foe.pos):
 			score -= 0.8
 		for b in sim.world:
-			if b.caster != me.index and (b.planted or b.is_whirl()):
+			if b.caster != me.index and b.wills() and not b.bound():      # a spirit: not near it
+				score -= 3.0 * clampf(1.0 - b.pos.distance_to(spot) / Forms.THROW_REACH, 0.0, 1.0)
+			elif b.caster != me.index and (b.planted or b.is_whirl()):
 				score -= 5.0 * clampf(b.reach() + 1.6 - b.pos.distance_to(spot), 0.0, 1.0)
 		score += _rng.randf() * 0.8
 		if score > most:
@@ -191,7 +197,10 @@ func _clear(from: Vector3, to: Vector3) -> bool:
 func _watch() -> void:
 	var now := sim.time()
 	for b in sim.world:
-		if b.caster == me.index or b.planted or b.bound() or b.streams or b.age < float(level.sees):
+		if b.streams and b.caster != me.index and not b.dead:
+			_face_beam(b)
+			continue
+		if b.caster == me.index or b.planted or b.bound() or b.roams() or b.age < float(level.sees):
 			continue
 		var pace := b.vel * b.tempo * b.here
 		if pace.length() < 1.0:
@@ -220,15 +229,60 @@ func _watch() -> void:
 		if b.hunts() and soon > 0.45:
 			continue                                 # walking will not lose it, so wait for the dash
 		var walked := wide - off.length() + (9.0 if b.hunts() else 0.0)
-		if soon < walked / Player.PACE_CASTING and _dash_rest <= 0.0 and not me.stuck() and (me.hand.is_empty() or me.heat + SpellSim.HEAT_DASH < me.limit()):
-			_dash_way = _dodge
-			_dash_left = Player.DASH_TIME
-			_dash_rest = Player.DASH_REST
-			dashed = true
-			sim.dash(me.index)
+		if soon < walked / Player.PACE_CASTING and _dashes >= 1.0 and _dash_left <= 0.0 and not me.stuck() and (me.hand.is_empty() or me.heat + sim.dash_cost(me.index) < me.limit()):
+			_dash()
 	if _noticed.size() > 200:
 		_noticed.clear()
 		_answered.clear()
+
+
+func _dash() -> void:
+	_dash_way = _dodge
+	_dash_left = Player.DASH_TIME
+	_dashes -= 1.0
+	dashed = true
+	sim.dash(me.index)
+
+
+## A beam: out of its line with a dash, and then a shield between them. It gives up
+## a spell it has hardly begun for that.
+func _face_beam(b: SpellBody) -> void:
+	var now := sim.time()
+	if b.age < float(level.sees) or me.stuck():
+		return
+	if not _beamed.has(b.id):
+		_beamed[b.id] = {shield = _rng.randf() < float(level.counters), dash = _rng.randf() < float(level.dodges), side = 1.0 if _rng.randf() < 0.5 else -1.0}
+	var mind: Dictionary = _beamed[b.id]
+	var line := b.facing * Vector3(1, 0, 1)
+	var to := me.pos - b.pos
+	to.y = 0.0
+	var off := to - line.normalized() * to.dot(line.normalized())
+	if to.dot(line) < 0.0 or off.length() > 1.6:
+		return
+	var side: Vector3 = Vector3(-line.z, 0, line.x).normalized() * float(mind.side)
+	if HallPlan.keep_inside(me.pos + side * 1.5, BODY).distance_to(me.pos) < 0.9:
+		mind.side = -mind.side
+		side = -side
+	_dodge = side
+	_dodge_until = now + 0.25
+	if mind.dash and _dashes >= 1.0 and _dash_left <= 0.0 and me.shield == null and (me.hand.is_empty() or me.heat + sim.dash_cost(me.index) < me.limit()):
+		mind.dash = false
+		_dash()
+	if not mind.shield:
+		return
+	if not me.hand.is_empty():
+		if _said > 2 or me.heat > me.limit() * 0.7:
+			return                                    # nearly done: better to answer with it
+		_let_go()
+	_guarded = b
+	_guard_until = now + 0.25
+	if now < _next_guard:
+		return
+	if me.shield == null or me.shield.share() < 0.35:
+		if me.heat + sim.cost(Words.Id.SHELL, me.index) <= me.limit():
+			me.cast_id = _ids.call()
+			sim.say(Words.Id.SHELL, me.index)
+			_next_guard = now + 0.2 + _rng.randf_range(0.0, float(level.wobble))
 
 
 ## Raises a shield before a spell that is about to arrive, drawn together as much as
@@ -278,7 +332,7 @@ func _cast() -> void:
 		if _orbs_ready() and _clear(me.pos, foe.pos) and me.pos.distance_to(foe.pos) < 11.0:
 			_let_go()                                # all its charge at once
 			return
-		if now >= _next_word:
+		if now >= _next_word or level.tricks > 0 and foe.carries() > SpellSim.LIGHT - 1.0 and now >= _next_word - level.rest.x - 0.4:
 			plan = _choose()
 			_said = 0
 			_casts += 1
@@ -317,7 +371,7 @@ func _is_free(spell: String) -> bool:
 ## True for a spell that stays with its mage, so it needs no aim.
 static func _stays(spell: String) -> bool:
 	var hand := CastRecord.said(spell)
-	return not hand.is_empty() and hand[-1].bound()
+	return not hand.is_empty() and (hand[-1].bound() or hand[-1].wills())
 
 
 ## Charge has circled long enough, and most of it is still there.
@@ -370,6 +424,8 @@ func _choose() -> String:
 				w *= 0.1
 			if foe.body.frozen > 0.8 and s.spell.length() <= 6:
 				w *= 2.5
+			if foe.carries() > SpellSim.LIGHT - 1.0:      # hands full: hit them now, quickly
+				w *= 4.0 if s.spell.length() <= 5 and not s.has("free") else 0.3
 		if there < 2.0 and s.spell.count("G") > 1:
 			w *= 0.4
 		names.append(s.spell)
@@ -393,12 +449,12 @@ func _choose() -> String:
 ## Points at where you will be. Thrown things need an arc.
 func _aim(dt: float) -> void:
 	if sim.time() < _guard_until and _guarded != null and not _guarded.dead:      # looks at what it wants to stop
-		me.aim = (_guarded.pos - me.pos - Vector3(0, Shield.HIGH, 0)).normalized()
+		me.aim = (_guarded.pos - me.pos - Vector3(0, Shield.HIGH, 0)).normalized()      # for a beam that is where it starts
 		me.yaw = lerp_angle(me.yaw, atan2(-me.aim.x, -me.aim.z), 1.0 - exp(-14.0 * dt))
 		return
 	var from := me.hand_pos()
 	var to := foe.pos + Vector3(0, 1.15, 0)
-	var falls := plan.contains("R")
+	var falls := plan.contains("R") and not plan.contains("JV")
 	var pace := SpellSim.PUSH_SPEED * maxf(1.0, plan.count("P"))
 	var soon := from.distance_to(to) / pace * (0.0 if plan.contains("J") and not plan.contains("S") else 1.0)      # a beam is there at once
 	var ahead := Vector3(_foe_pace.x, 0.0, _foe_pace.z).limit_length(Player.PACE) * soon * float(level.lead)

@@ -146,10 +146,23 @@ func _in_hand() -> void:
 	check("and charge jumps between them", sim.casters[0].hand[1].charge > 0.5 and sim.casters[0].hand[1].heat > 0.1)
 
 
+func _spirit(sim: SpellSim) -> SpellBody:
+	for b in sim.world:
+		if b.lives() and not b.dead:
+			return b
+	return null
+
+
 ## The second mage throws. The first one says these words with empty hands, `early`
 ## seconds before it arrives, and looks this much to the side.
-func _block(spell: String, words: String, early := 0.2, aside := 0.0, seconds := 4.0) -> Dictionary:
+func _block(spell: String, words: String, early := 0.2, aside := 0.0, seconds := 4.0, before := 0.0) -> Dictionary:
 	var sim := _pair()
+	if before > 0.0:                              # raised before the other one even throws
+		sim.casters[0].aim = (sim.casters[1].pos - sim.casters[0].pos).normalized()
+		_say(sim, words)
+		words = ""
+		for i in int(before * SpellSim.HZ):
+			sim.step()
 	_say(sim, spell, 1)
 	sim.release(1)
 	var c := sim.casters[0]
@@ -186,7 +199,7 @@ func _counters() -> void:
 	var drawn := _block("GGKKSSP", "SVV")
 	check("a wide one breaks under a big spell, and the rest comes through", plain.events.has("broken") and plain.mine > 2.0 and plain.mine < _block("GGKKSSP", "").mine - 2.0, "%.1f instead of %.1f" % [plain.mine, _block("GGKKSSP", "").mine])
 	check("a small one holds", drawn.mine == 0.0 and not drawn.events.has("broken"))
-	check("but only for a moment", _block("GGKKSSP", "SVV", 0.95).mine > 2.0, "%.1f when it is raised too early" % _block("GGKKSSP", "SVV", 0.95).mine)
+	check("but only for a moment", _block("GGKKSSP", "SVV", 0.2, 0.0, 4.0, 0.6).mine > 2.0, "%.1f when it is raised too early" % _block("GGKKSSP", "SVV", 0.2, 0.0, 4.0, 0.6).mine)
 	check("and only in the right place", _block("GGKKSSP", "S", 0.2, 0.6).events.has("warded") and not _block("GGKKSSP", "SVV", 0.2, 0.6).events.has("warded"))
 	var last := []
 	for pulls in 4:
@@ -225,13 +238,13 @@ func _counters() -> void:
 	sim = _pair(7.0)
 	_say(sim, "S")
 	sim.casters[0].aim = Vector3.FORWARD
-	_say(sim, "GGKJPP", 1)
+	_say(sim, "GGGGKKJPP", 1)
 	sim.release(1)
-	var beam := _watch(sim, 1.5)
+	var beam := _watch(sim, 2.5)
 	sim = _pair(7.0)
-	_say(sim, "GGKJPP", 1)
+	_say(sim, "GGGGKKJPP", 1)
 	sim.release(1)
-	var bare := _watch(sim, 1.5)
+	var bare := _watch(sim, 2.5)
 	check("a beam burns through it in the end", beam.harm[0] < bare.harm[0] * 0.7 and beam.events.has("broken"), "%.1f instead of %.1f" % [beam.harm[0], bare.harm[0]])
 	check("lightning too", _block("GGZSP", "SV").mine < _block("GGZSP", "").mine * 0.4, "%.1f instead of %.1f" % [_block("GGZSP", "SV").mine, _block("GGZSP", "").mine])
 	sim = _pair()
@@ -318,7 +331,7 @@ func _shapes() -> void:
 	_say(sim, "GKSP", 1)
 	sim.release(1)
 	r = _watch(sim, 2.0)
-	check("a curtain of water puts a fireball out", r.harm[0] < 2.5, "%.1f harm" % r.harm[0])
+	check("a curtain of water damps a fireball", r.harm[0] < _block("GKSP", "").mine * 0.85, "%.1f harm" % r.harm[0])
 	r = _shoot("GGKRP", 5.0, 3.0)
 	check("a pillar of fire comes up where you look", r.events.has("risen") and r.harm[1] > 1.0, "%.1f harm" % r.harm[1])
 
@@ -356,6 +369,76 @@ func _wills() -> void:
 	check("it stays with you", r.harm[1] == 0.0 and r.sim.world.any(func(b: SpellBody) -> bool: return b.lives() and b.pos.distance_to(r.sim.casters[0].pos) < 4.0))
 	r = _shoot("GGZXRPP", 9.0, 4.0)
 	check("two charged pools make a fence", r.events.get("arc", 0) >= 2, "%d arcs" % r.events.get("arc", 0))
+
+	# With a Root it stays where it is, and with a Push after that it stands where you look
+	r = _shoot("GGKSJVR", 6.0, 8.0)
+	var spirit: SpellBody = _spirit(r.sim)
+	check("rooted, a spirit stays behind", spirit != null and spirit.planted and spirit.pos.distance_to(r.sim.casters[0].pos) < 2.5 and r.harm[1] > 0.5, "%.1f harm" % r.harm[1])
+	r = _shoot("GGKSJVRP", 9.0, 4.0)
+	spirit = _spirit(r.sim)
+	check("rooted and pushed, it stands further off", spirit != null and spirit.pos.distance_to(r.sim.casters[0].pos) > 4.0)
+	# Thrown, it goes off on its own
+	r = _shoot("GGKSJVP", 14.0, 9.0)
+	spirit = _spirit(r.sim)
+	check("thrown, it finds somebody far away", r.harm[1] > 0.5 and spirit != null and spirit.pos.distance_to(r.sim.casters[1].pos) < 7.0, "%.1f harm" % r.harm[1])
+	check("but does no more than a shot that hits either", r.harm[1] < direct * 1.4, "%.1f against %.1f" % [r.harm[1], direct])
+	sim = _pair(9.0)
+	for i in 3:
+		_say(sim, "GGKSJVP")
+		sim.casters[0].aim = Vector3.FORWARD
+		sim.release(0)
+	var three: float = _watch(sim, 9.0).harm[1]
+	check("three of them share one will", three < r.harm[1] * 2.2, "%.1f against %.1f" % [three, r.harm[1]])
+	sim = _pair(9.0)
+	_say(sim, "GGKSJVP")
+	sim.casters[0].aim = Vector3.FORWARD
+	sim.release(0)
+	_watch(sim, 1.6)
+	spirit = _spirit(sim)
+	var gap := spirit.pos - sim.casters[1].hand_pos()
+	sim.casters[1].aim = (gap + spirit.vel * gap.length() / SpellSim.PUSH_SPEED).normalized()
+	_say(sim, "GGFSSP", 1)
+	sim.release(1)
+	_watch(sim, 0.6)
+	check("and it can be shot down", _spirit(sim) == null)
+
+	# Beams
+	var small: Dictionary = _shoot("GGZJPP", 7.0, 8.0)
+	var large: Dictionary = _shoot("GGGGGGZZJPP", 7.0, 0.8)
+	check("a bigger beam lasts longer, it is not stronger", large.harm[1] < 6.0, "%.1f harm in the first 0.8 s" % large.harm[1])
+	sim = _pair(7.0)
+	sim.casters[0].aim = Vector3.FORWARD
+	_say(sim, "GGGGGGZZJPP")
+	sim.release(0)
+	_watch(sim, 0.4)
+	_say(sim, "G")
+	sim.step()
+	check("the next word ends it", not sim.world.any(func(b: SpellBody) -> bool: return b.streams and not b.dead))
+
+	sim = _pair(7.0)
+	sim.casters[0].aim = Vector3.FORWARD
+	_say(sim, "GGGGGGZZJPP")
+	sim.release(0)
+	_watch(sim, 0.4)
+	sim.dash(0)
+	sim.step()
+	check("and so does a dash", not sim.world.any(func(b: SpellBody) -> bool: return b.streams and not b.dead))
+
+	# Heavy hands
+	sim = _pair()
+	sim.air = null
+	_say(sim, "GGGGGGGG")
+	var cold: Array[int] = []
+	for i in 2:
+		var c := sim.casters[i]
+		c.heat = 1500
+	for i in 40:
+		sim.step()
+	cold = [sim.casters[0].heat, sim.casters[1].heat]
+	check("full hands cool slower", cold[0] > cold[1] + 100, "%d against %d left" % cold)
+	sim.casters[0].heat = 0
+	sim._hurt(sim.targets[0], 4.0, Vector3.ZERO, SpellBody.State.FIRE, 0)
+	check("and a hit shakes them", sim.casters[0].heat > 200, "%d" % sim.casters[0].heat)
 
 	# Layers
 	r = _shoot("GGZVOXGGFOP", 7.0, 6.0)

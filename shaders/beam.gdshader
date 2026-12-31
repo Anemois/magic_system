@@ -25,8 +25,8 @@ void vertex() {
 	if (state == 3) {                            // lightning does not go straight
 		float step_t = floor(TIME * 26.0) * 5.0;
 		float pin = smoothstep(0.0, 1.0, along) * smoothstep(0.0, 1.0, long - along);
-		VERTEX.x += (vnoise(vec2(along * 1.9, step_t + seed)) - 0.5) * 3.4 * pin;
-		VERTEX.y += (vnoise(vec2(along * 1.9, step_t + seed + 40.0)) - 0.5) * 3.4 * pin;
+		VERTEX.x += (vnoise(vec2(along * 1.9, step_t + seed)) - 0.5) * 1.5 * pin;
+		VERTEX.y += (vnoise(vec2(along * 1.9, step_t + seed + 40.0)) - 0.5) * 1.5 * pin;
 	}
 }
 
@@ -34,7 +34,7 @@ void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float a = UV.x * TAU;
 	float churn = vnoise(vec2(along * 2.2 - TIME * 22.0, sin(a) * 1.6 + seed)) * 0.6 + vnoise(vec2(along * 5.0 - TIME * 34.0, cos(a) * 2.6)) * 0.4;
-	float heat = facing + (churn - 0.5) * 0.9;
+	float heat = facing + (churn - 0.5) * 0.9 + (state == 3 ? 0.14 : 0.0);
 	vec3 c = mix(DARK_C[state] * 1.2, LIGHT_C[state], smoothstep(0.52, 0.56, heat));
 	c = mix(c, vec3(1.0) * 2.4 + LIGHT_C[state], smoothstep(0.92, 0.96, heat));
 	if (state == 5 || state == 2) {

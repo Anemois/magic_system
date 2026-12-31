@@ -35,6 +35,7 @@ void vertex() {
 	VERTEX.xy *= mix(1.0, 0.62, n_back * min(tail, 1.0));
 	VERTEX.z += pow(n_back, 2.2) * tail * (0.35 + lick + 0.5 * lick2);
 	obj = VERTEX;
+	VERTEX *= mix(0.22, 1.0, smoothstep(0.5, 1.7, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD)));      // what circles you must not hide the fight
 }
 
 void fragment() {
@@ -43,8 +44,13 @@ void fragment() {
 	float churn = vnoise(obj.xy * 3.4 + vec2(0.0, obj.z * 2.0 - t)) * 0.6 + vnoise(obj.yz * 6.0 - t * 1.4) * 0.4;
 	float heat = facing * 0.95 + (churn - 0.5) * 0.7 - n_back * 0.13 * min(tail, 1.6);
 	heat -= state == 5 ? 0.24 : 0.0;
-	heat += state == 3 ? 0.22 : (state == 7 ? step(0.80, fract(t * 0.37 + vnoise(obj.xy * 2.0))) * 0.6 : 0.0);   // storms flash
+	heat += state == 3 ? -0.10 : (state == 7 ? step(0.80, fract(t * 0.37 + vnoise(obj.xy * 2.0))) * 0.6 : 0.0);   // storms flash
 	vec3 c = mix(EDGE[state] * 1.25, MID[state] * 1.7, smoothstep(0.36, 0.39, heat));
 	c = mix(c, HOT[state] * 2.5, smoothstep(0.70, 0.73, heat));
+	if (state == 3) {                            // sparks crawl over it
+		float jag = floor(TIME * 18.0) * 3.1 + seed;
+		float vein = min(abs(vnoise(obj.xy * 3.0 + jag) - 0.5), abs(vnoise(obj.yz * 4.5 - jag) - 0.5));
+		c = mix(c, vec3(2.4, 2.1, 3.2), 1.0 - smoothstep(0.02, 0.05, vein));
+	}
 	ALBEDO = c * power;
 }
