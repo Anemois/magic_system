@@ -63,6 +63,7 @@ var _look_again := 0.0
 var _dashes := float(Player.DASHES)
 var _beamed := {}                           # beams it has made up its mind about
 var _dash_left := 0.0
+var _carried := 0.0                         # how long a whirlwind has had it in the air
 var _dash_way := Vector3.ZERO
 var _answered := {}                         # and how it will meet them: Pulls on its shield, or -1
 var _guarded: SpellBody                     # the one it looks at behind its shield
@@ -121,6 +122,7 @@ func update(dt: float) -> void:
 	_dashes = minf(Player.DASHES, _dashes + dt / Player.DASH_REST)
 	if awake and not me.body.beaten():
 		_watch()
+		_break_free(dt)
 		_cast()
 	_walk(dt)
 	_aim(dt)
@@ -139,7 +141,7 @@ func _walk(dt: float) -> void:
 		way.y = 0.0
 		if way.length() > 0.25 or now < _dodge_until:
 			wish = way.normalized() * Player.pace_of(me) * float(level.pace) * me.tempo
-	if _dash_left > 0.0 and not me.stuck():
+	if _dash_left > 0.0 and me.can_dash():
 		_dash_left -= dt
 		velocity = _dash_way * Player.DASH_SPEED
 	else:
@@ -236,6 +238,23 @@ func _watch() -> void:
 		_answered.clear()
 
 
+## A whirlwind that carries it lasts longer than it does, so it dashes out.
+func _break_free(dt: float) -> void:
+	var wind: SpellBody = null
+	for b in sim.world:
+		if b.is_whirl() and b.caster != me.index and not b.dead and me.pos.distance_to(b.pos) < b.reach() * 1.6 + 1.0:
+			wind = b
+	_carried = _carried + dt if wind != null and me.pos.y > 0.15 else 0.0
+	if _carried < 3.0 * float(level.sees) or _dashes < 1.0 or _dash_left > 0.0 or not me.can_dash():
+		return
+	if not me.hand.is_empty() and me.heat + sim.dash_cost(me.index) >= me.limit():
+		return
+	_dodge = ((me.pos - wind.pos) * Vector3(1, 0, 1)).normalized()
+	if _dodge == Vector3.ZERO or HallPlan.keep_inside(me.pos + _dodge * 3.0, BODY).distance_to(me.pos) < 1.5:
+		_dodge = Vector3(-me.pos.x, 0, -me.pos.z).normalized()
+	_dash()
+
+
 func _dash() -> void:
 	_dash_way = _dodge
 	_dash_left = Player.DASH_TIME
@@ -327,8 +346,8 @@ func _cast() -> void:
 		_next_word = now + 0.45 + _rng.randf_range(level.rest.x, level.rest.y)
 		return
 	if plan == "":
-		if now < _guard_until:
-			return                                    # both hands are on the shield
+		if now < _guard_until or _pours():
+			return                                    # both hands are on the shield, or on the beam
 		if _orbs_ready() and _clear(me.pos, foe.pos) and me.pos.distance_to(foe.pos) < 11.0:
 			_let_go()                                # all its charge at once
 			return
@@ -356,7 +375,7 @@ func _cast() -> void:
 		_shoot_at = now + _rng.randf_range(0.12, 0.45)
 		return
 	if me.hand.is_empty():                        # it cracked or leaked away
-		_let_go()
+		_rest()
 		return
 	var strained := me.hand.any(func(b: SpellBody) -> bool: return b.stress() > 0.8)
 	var in_reach := me.pos.distance_to(foe.pos) < _range_of(plan) + 1.5 and _clear(me.pos, foe.pos)
@@ -388,6 +407,15 @@ func _has(what: String) -> bool:
 func _let_go() -> void:
 	sim.release(me.index)
 	me.drop = false
+	_rest()
+
+
+## Its beam still runs. The next word would end it.
+func _pours() -> bool:
+	return sim.world.any(func(b: SpellBody) -> bool: return b.streams and b.caster == me.index and not b.dead)
+
+
+func _rest() -> void:
 	plan = ""
 	_next_word = sim.time() + _rng.randf_range(level.rest.x, level.rest.y)
 
@@ -456,7 +484,7 @@ func _aim(dt: float) -> void:
 	var to := foe.pos + Vector3(0, 1.15, 0)
 	var falls := plan.contains("R") and not plan.contains("JV")
 	var pace := SpellSim.PUSH_SPEED * maxf(1.0, plan.count("P"))
-	var soon := from.distance_to(to) / pace * (0.0 if plan.contains("J") and not plan.contains("S") else 1.0)      # a beam is there at once
+	var soon := from.distance_to(to) / pace * (0.0 if _pours() or plan.contains("J") and not plan.contains("S") else 1.0)      # a beam is there at once
 	var ahead := Vector3(_foe_pace.x, 0.0, _foe_pace.z).limit_length(Player.PACE) * soon * float(level.lead)
 	to += ahead
 	var way := to - from

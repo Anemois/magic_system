@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // INSTANCE_CUSTOM: x age, y strength, z state, w seed.
 
 #include "toon_light.gdshaderinc"
-#include "state_colors.gdshaderinc"
+#include "magic.gdshaderinc"
 
 varying flat int state;
 varying flat float seed;
@@ -29,14 +29,14 @@ void vertex() {
 void fragment() {
 	float flow = vnoise(vec2(at.x * 5.0 + seed, at.y * 3.0 - TIME * 3.2)) * 0.55 + vnoise(vec2(at.x * 13.0 - seed, at.y * 6.0 - TIME * 5.5)) * 0.45;
 	float claws = at.y - 0.62 - 0.42 * (flow - 0.35);
-	claws += 0.8 * (1.0 - smoothstep(1.0, 3.2, length(VERTEX)));      // not before your eyes
+	claws += 0.8 * (1.0 - smoothstep(1.6, 4.5, length(VERTEX)));      // not before your eyes
 	if (claws > 0.12 || abs(at.x) > 0.90 + 0.10 * flow) {
 		discard;
 	}
 	float bands = flow + at.y * 0.35;
-	vec3 c = mix(DARK_C[state], LIGHT_C[state] * 0.75, smoothstep(0.50, 0.53, bands));
-	c = mix(c, LIGHT_C[state] + vec3(0.35), smoothstep(0.02, 0.05, claws));             // foam, embers, sparks
-	c = mix(c, DARK_C[state] * 0.6, smoothstep(0.14, 0.10, at.y) * 0.6);
+	vec3 c = tones(state, bands, 0.38, 0.66, 1.3);
+	c = mix(c, mix(BRIGHT[state], HEART[state], 0.15), smoothstep(0.02, 0.05, claws));             // foam, embers, sparks
+	c = mix(c, DEEP[state], smoothstep(0.14, 0.10, at.y) * 0.6);
 	if (state == 3 || state == 7) {
 		c = mix(c, vec3(2.4, 2.0, 3.0), step(abs(vnoise(at * vec2(6.0, 4.0) + floor(TIME * 14.0) * 3.1) - 0.5), 0.04));
 	}

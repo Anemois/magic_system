@@ -6,7 +6,7 @@ extends SubViewport
 
 const SIZE := Vector2(27.0, 49.0)           # metres, as in hall.tscn
 const FINE := 8.0                           # pixels for each metre
-const FADES := Vector3(0.075, 0.085, 0.30)  # per second: burnt, frost, charge
+const FADES := Vector3(0.11, 0.13, 0.35)  # per second: burnt, frost, charge
 
 var _marks: Array[Array] = []
 var _owed := Vector3.ZERO

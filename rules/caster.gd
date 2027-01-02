@@ -14,7 +14,9 @@ var hand: Array[SpellBody] = []
 var heat := 0
 var chill := 0
 var cast_id := 0
-var broken_by := -1
+var broken_by := 0                          # the last thing that burst a spell in their hands: a word,
+const BY_HIT := -1                         # or one of these
+const BY_DASH := -2
 var drop := false                          # burst or burned: must let go
 var shield: Shield                         # up while the hands are empty
 var body: Target                           # what others can hit, in a duel
@@ -40,6 +42,12 @@ func hand_pos() -> Vector3:
 ## Frozen legs do not walk.
 func stuck() -> bool:
 	return body != null and (body.frozen > 0.0 or body.pos.y > 0.15 or body.beaten())
+
+
+## A dash still takes you out of a whirlwind that has lifted you: otherwise it would
+## hold you for as long as it lasts.
+func can_dash() -> bool:
+	return body == null or not (body.frozen > 0.0 or body.beaten())
 
 
 func limit() -> int:

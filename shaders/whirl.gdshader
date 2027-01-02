@@ -1,44 +1,55 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-// A tornado: torn bands of colour running up a funnel. Cut out, not blended, so
-// it gets ink outlines like everything else. INSTANCE_CUSTOM: x spin, y how
-// solid, z state, w seed.
+// A tornado: long ribbons that wind up a funnel, with air between them. Cut out, not
+// blended, so it gets ink outlines like everything else. UV: along (0 is the foot) and
+// across. UV2: which ribbon 0 to 1, and 1 for the narrow ones inside. INSTANCE_CUSTOM:
+// x spin, y how solid, z state, w seed.
 
 #include "toon_light.gdshaderinc"
+#include "magic.gdshaderinc"
 
-#include "state_colors.gdshaderinc"
-
-varying flat float spin;
-varying flat float solid;
 varying flat int state;
-varying flat float seed;
+varying flat float key;
+varying flat float solid;
 varying float up;
+varying float across;
+varying float near;
 
 void vertex() {
-	spin = INSTANCE_CUSTOM.x;
+	float spin = INSTANCE_CUSTOM.x;
+	float way = spin < 0.0 ? -1.0 : 1.0;
 	solid = INSTANCE_CUSTOM.y;
 	state = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 7);
-	seed = INSTANCE_CUSTOM.w;
-	up = VERTEX.y;
-	float t = TIME * 2.4 + seed;
-	float lean = up * up;
-	VERTEX.x += sin(t + up * 3.2) * 0.20 * lean;
-	VERTEX.z += cos(t * 0.8 + up * 2.7) * 0.20 * lean;
-	VERTEX.xz *= 1.0 + 0.09 * sin(t * 3.0 + up * 11.0);
+	key = UV2.x * 23.0 + UV2.y * 7.0 + INSTANCE_CUSTOM.w;
+	up = UV.x;
+	across = UV.y * 2.0 - 1.0;
+	float t = TIME + INSTANCE_CUSTOM.w;
+	float luck = hash11(key);
+	float a = UV2.x * TAU + way * (t * (3.6 + 1.1 * abs(spin)) * (1.0 + 0.5 * UV2.y) - up * TAU * (1.05 + 0.5 * luck));
+	float r = (0.13 + 0.87 * pow(up, 1.4)) * mix(1.0, 0.50, UV2.y) * (1.0 + 0.10 * sin(t * 5.0 + up * 9.0 + key));
+	float h = (0.055 + 0.050 * luck) * (0.55 + 0.6 * solid) * pow(sin(clamp(up * 0.97 + 0.02, 0.0, 1.0) * PI), 0.6) * mix(1.0, 0.7, UV2.y);
+	vec3 out_ = vec3(cos(a), 0.0, sin(a));
+	vec3 p = out_ * r + vec3(0.0, up * (0.96 + 0.08 * luck), 0.0);
+	p += (out_ * 0.45 * r + vec3(0.0, 1.0, 0.0)) * across * h;
+	float lean = up * up * 0.20;
+	p.x += sin(t * 2.0 + up * 3.0) * lean;
+	p.z += cos(t * 1.6 + up * 2.6) * lean;
+	VERTEX = p;
+	NORMAL = out_;
+	near = smoothstep(2.2, 6.0, distance((MODEL_MATRIX * vec4(p, 1.0)).xyz, CAMERA_POSITION_WORLD));
 }
 
 void fragment() {
-	float turn = UV.x * TAU;
-	float flow = turn + spin * TIME * 7.5 + up * 5.0 * sign(spin);
-	vec2 around = vec2(cos(flow), sin(flow));
-	float n = vnoise(vec2(around.x * 1.1 + 5.0, up * 6.0 - TIME * 1.6 + around.y * 1.1 + seed)) * 0.6
-			+ vnoise(vec2(around.y * 2.4 + 9.0, up * 13.0 - TIME * 2.6 + around.x * 2.0)) * 0.4;
-	float keep = n - mix(0.60, 0.43, solid) - 0.30 * smoothstep(0.72, 1.0, up) - 0.12 * smoothstep(0.1, 0.0, up);
-	keep -= 0.45 * (1.0 - smoothstep(1.4, 4.0, length(VERTEX)));      // torn open where it is before your eyes
-	if (keep < 0.0) {
+	float run = up * 5.0 - TIME * 1.4;
+	float n = vnoise(vec2(run * 1.6 + key, across * 1.7 + key)) * 0.6 + vnoise(vec2(run * 5.0 + key, across * 4.0 - key)) * 0.4;
+	float f = 1.0 - abs(across) + (n - 0.5) * 1.05 - (1.0 - near);
+	if (f < 0.16) {
 		discard;
 	}
-	vec3 c = mix(DARK_C[state], LIGHT_C[state], smoothstep(0.17, 0.185, keep));
-	c = mix(c, DARK_C[state] * 0.55, 1.0 - smoothstep(0.02, 0.035, keep));
-	ALBEDO = c * (FRONT_FACING ? 1.0 : 0.5);
+	float heat = f * 0.72 + across * 0.20 + (1.0 - up) * 0.12;
+	vec3 c = tones(state, heat, 0.24, 0.52, 0.95);
+	if (zaps(state)) {
+		c = mix(c, HEART[state], step(abs(vnoise(vec2(run * 3.0, across * 3.0) + floor(TIME * 15.0) * 2.7) - 0.5), 0.035));
+	}
+	ALBEDO = c * (FRONT_FACING ? 1.0 : 0.62);
 }

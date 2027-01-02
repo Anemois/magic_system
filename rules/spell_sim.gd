@@ -106,10 +106,10 @@ func time() -> float:
 func say(word: Words.Id, who := 0) -> void:
 	var c := casters[who]
 	owners[c.cast_id] = who
+	Forms.stop_beams(self, c)                   # your hands were holding it
 	if word == Words.Id.CHILL:
 		_say_chill(c)
 		return
-	Forms.stop_beams(self, c)                   # your hands were holding it
 	var share := _apply(word, c)
 	Shield.hear(self, word, c)
 	if c.body != null and word == Words.Id.KINDLE and c.body.temp < 0.0:
@@ -138,12 +138,14 @@ func cost(word: Words.Id, who := 0) -> int:
 	return h
 
 
-## Lets the spell go. With empty hands, sends off whatever stays with the caster.
+## Lets the spell go. With empty hands, sends off whatever stays with the caster,
+## but not when it just burst in their hands or a fire took it: they meant no shot.
 func release(who := 0) -> void:
 	var c := casters[who]
 	if c.hand.is_empty():
-		Shield.lower(self, c)
-		Forms.send_off(self, c)
+		if not c.drop:
+			Shield.lower(self, c)
+			Forms.send_off(self, c)
 	else:
 		events.append({type = "release", caster = who})
 	var all := nest(c.hand)
@@ -181,16 +183,19 @@ func dash_cost(who := 0) -> int:
 	return roundi(HEAT_DASH * (1.0 + maxf(0.0, casters[who].carries() - LIGHT) / HEAVY))
 
 
-## A dash also shakes off whatever was turning towards you, and lets go of a beam.
+## A dash also shakes off whatever was turning towards you, lets go of a beam, and
+## leaves whatever wind was carrying you.
 func dash(who := 0) -> void:
 	Forms.stop_beams(self, casters[who])
+	if casters[who].body != null:
+		casters[who].body.vel *= 0.2
 	for b in world:
 		if b.hunts() and b.free and b.caster != who and b.pos.distance_to(casters[who].pos) < SHAKE_OFF:
 			b.pull = 0
 			events.append({type = "shaken", pos = b.pos})
 	casters[who].heat += dash_cost(who)
 	if casters[who].heat > casters[who].limit() and not casters[who].hand.is_empty():
-		_overheat(casters[who], -1, false)
+		_overheat(casters[who], Caster.BY_DASH, false)
 
 
 func _launch(b: SpellBody, c: Caster) -> void:
@@ -362,7 +367,7 @@ func _say_chill(c: Caster) -> void:
 		_warm(c.body, -minf(CHILL_SELF, c.body.temp), c.cast_id)
 	events.append({type = "word", word = Words.Id.CHILL, shocked = false, caster = c.index, share = 1.0})
 	if snuffed:
-		events.append({type = "snuffed", cast_id = c.cast_id})
+		events.append({type = "snuffed", cast_id = c.cast_id, caster = c.index})
 
 
 ## Takes heat out of the outer layer. It cools hot things, it does not freeze them.
@@ -382,6 +387,7 @@ func _overheat(c: Caster, word: int, shocked: bool) -> void:
 	for b in c.hand:
 		power += b.total_mana()
 	c.hand = []
+	Shield.lower(self, c)
 	events.append({type = "overheat", word = word, shocked = shocked, caster = c.index})
 	_blast(SpellBody.State.FIRE, c.hand_pos(), power, 1.0, c.cast_id)
 	_give_back(c.pos, power)
@@ -397,9 +403,9 @@ func step() -> void:
 		if c.body != null:
 			cool += FROZEN_HANDS if c.body.frozen > 0.0 else (BURNING_HANDS if c.body.burning > 0.0 else 0)
 		cool -= clampi(roundi(c.touch * HOLD_COLD), -7, 8)       # law 1 goes for your hands too
-		cool = roundi(cool * c.tempo * HEAVY / (HEAVY + maxf(0.0, c.carries() - LIGHT)))
+		cool = maxi(1, roundi(cool * c.tempo * HEAVY / (HEAVY + maxf(0.0, c.carries() - LIGHT))))      # never so heavy that they stay hot
 		if c.shield != null:                         # holding it up keeps them busy
-			cool /= 2
+			cool = maxi(1, cool / 2)
 			Shield.step(self, c, DT)
 		c.heat = maxi(0, c.heat - (cool * 2 if c.chill > 0 else cool))
 		c.chill = maxi(0, c.chill - 1)
@@ -660,7 +666,7 @@ func _step_world() -> void:
 			_drop_held(b, kept)
 			continue
 		if b.opened:
-			breaking.append([b, false])
+			breaking.append([b, b.is_shell and b.kids.is_empty()])      # an empty one did not crack, it is used up
 			continue
 		_move(b)
 		var touched := _touch(b)
@@ -696,6 +702,7 @@ func _free_bound(b: SpellBody, into: Array[SpellBody]) -> void:
 
 ## When a holder is gone, the rest falls out.
 func _drop_held(b: SpellBody, into: Array[SpellBody]) -> void:
+	b.prey = null                                # two that hunted each other would stay in memory for ever
 	if b.is_shell or b.kids.is_empty():
 		return
 	for k in b.kids:
@@ -1200,9 +1207,6 @@ func _jet(b: SpellBody, dt: float, made: Array[SpellBody]) -> void:
 	for k in b.kids:
 		if not k.is_shell and (source == null or k.bulk() > source.bulk()):
 			source = k
-	if b.kids.is_empty():
-		b.opened = true
-		return
 	if world.size() + made.size() >= MAX_WORLD:
 		return
 	var flying := b.vel.length() > 0.8 and not b.planted
@@ -1218,6 +1222,7 @@ func _jet(b: SpellBody, dt: float, made: Array[SpellBody]) -> void:
 		whole.age = 0.0
 		whole.free = true
 		made.append(whole)
+		b.opened = b.kids.is_empty()
 		events.append({type = "acts", from = b.pos, to = whole.pos, state = whole.main_state(), caster = b.caster})
 		return
 	var drop := source.take_out(minf(1.0, JET_MANA / maxf(source.bulk(), 0.001)))
@@ -1540,7 +1545,7 @@ func _hurt(t: Target, power: float, from: Vector3, state: SpellBody.State, cast:
 		if not c.hand.is_empty():
 			c.heat += roundi(JOLT * power * c.carries() / LIGHT)
 			if c.heat > c.limit():
-				_overheat(c, -1, false)
+				_overheat(c, Caster.BY_HIT, false)
 
 
 ## `mine` is the mage whose spell is looking: it leaves them alone.
@@ -1563,6 +1568,9 @@ func _make_room() -> void:
 		for i in world.size():
 			if world[i].total_mana() < world[least].total_mana():
 				least = i
-		events.append({type = "faded", pos = world[least].pos, state = SpellBody.State.RAW, held = false, cast_id = world[least].cast_id, crowded = true})
-		_give_back(world[least].pos, world[least].total_mana())
+		var gone := world[least]
+		events.append({type = "faded", pos = gone.pos, state = SpellBody.State.RAW, held = false, cast_id = gone.cast_id, crowded = true})
+		_give_back(gone.pos, gone.total_mana())
+		gone.dead = true                         # whatever stayed with it must know
+		gone.kids = []
 		world.remove_at(least)

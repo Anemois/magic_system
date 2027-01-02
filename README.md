@@ -33,7 +33,7 @@ The left hand casts, the right hand does the rest. There are two ways to play. S
 | Key | Does |
 |---|---|
 | 12 keys on the left | The words. The tiles on screen sit where the keys do |
-| Space | Dash. You have two, and one comes back every 3.2 seconds, so keep one for the spell that matters. A dash adds heat (more with full hands), ends your beam, and shakes off spells that hunt you |
+| Space | Dash. You have two, and one comes back every 3.2 seconds, so keep one for the spell that matters. A dash adds heat (more with full hands), ends your beam, shakes off spells that hunt you, and gets you out of a tornado |
 | Tab | Spellbook: every word, your notebook of reactions, and the laws |
 | F10 | Lab view, then slow motion, then off (practice only) |
 | ` | Make a word: press it, say some words, press it again (practice only) |
@@ -63,7 +63,7 @@ Esc opens them. The page stays on one side, so you can see what a camera setting
 ## Duels
 
 - First to two rounds. Health is 25, a plain fireball takes about 5.
-- **Mana is in the air.** Each Gather takes it from where you stand, so the air there runs thin and you have to move. It is richest over the star in the floor. The floor glows and sparks drift where there is mana, and the bar at the bottom shows how much is left where you are. What a spell uses goes back into the air where it ends.
+- **Mana is in the air.** Each Gather takes it from where you stand, so the air there runs thin and you have to move. It is richest over the star in the floor. The floor glows blue where there is mana and goes grey where there is none. What a spell uses goes back into the air where it ends.
 - The opponent has the same words, heat, laws and air as you, and its words appear over its head so you can see what is coming. A stronger one is quicker, aims better, and dodges and shields more often. A Master also takes notes: a spell of yours that hurt it can come back at you.
 - **Full hands are heavy.** With more than three Gathers in your hands they cool slower and you walk slower, the more the worse. A hit shakes them, and a big spell can burst from it. So a huge spell is a risk that needs cover, and a mage who stands there gathering is the one to hit now.
 - You can be burning (slower to cool your hands), frozen (you cannot walk), soaked (lightning hurts more), pushed and thrown.
@@ -120,7 +120,7 @@ What they make together is not listed in the code either. Each line is a plain c
 | and then Push | A spirit that goes away | It finds somebody, wherever they are, and circles them. Away from you it is slower and lives shorter |
 | Shell, Root | A trap | It opens when someone is close |
 
-Every one of them has a price. Pull makes a spell hunt, and also makes it react faster, press harder on its shell and burst smaller: a big hunting fireball cracks after six metres unless it has two walls. A spirit needs three words more than a fireball and does about as much harm, only slowly and without your aim. Several spirits share your one will, so each of them acts less often. They can be shot down.
+Every one of them has a price. Pull makes a spell hunt, and also makes it react faster, press harder on its shell and burst smaller: a big hunting fireball cracks after eight metres unless it has two walls. A spirit needs three words more than a fireball and does about as much harm, only slowly and without your aim. Several spirits share your one will, so each of them acts less often. They can be shot down.
 
 ### Layers
 
@@ -179,9 +179,11 @@ Put one thing in a shell and wrap another round it, and you have a heart and a c
 
 Pull sets the pace of the whole thing.
 
-### What it does to the hall
+### What you see in the hall
 
-The hall feels strong magic, in your hands or in the air. Ice brings snow through the whole room, frost over the floor and up the columns, and spikes where it strikes. Fire leaves glowing cracks and fills the air with embers. Charge jumps to the columns, crawls through the seams of the floor, and calls lightning from the ceiling. The lanterns sink while somebody holds a great spell, stones leave the ground round their feet, and the rings above the star turn faster. None of this changes the rules, so what you see is always decoration for what is really there.
+The screen says little, the hall says the rest. In a duel the floor glows blue where there is mana, and the light falls on the columns and on your hands when you stand in it. Where it has been used up the stone is grey. When somebody gathers, the light runs to their feet, and where a spell ends its mana comes back, so a fight leaves new places to gather.
+
+Magic leaves marks: glowing cracks from fire, frost that creeps over the floor and up the columns, and charge that crawls through the seams. They fade. None of this changes the rules, so what you see is always a picture of what is really there.
 
 ### The lab
 
@@ -205,11 +207,13 @@ Your hands steady a spell, so things age at a quarter of their speed while you h
 
 ## Where things are
 
+How the work is divided, and what each part needs to know, is in [docs](docs/README.md).
+
 | Folder | What is in it |
 |---|---|
 | `rules/` | The laws of magic, with no graphics. `words.gd` has names, heat and texts. `laws.gd` has what matter does, `forms.gd` what the mixes of words do once they are let go, `shield.gd` the shield, `counter.gd` spells that meet in the air, `air.gd` the mana in the room. `spell_sim.gd` has casting, flying and hitting |
 | `game/` | Mage, player (mouse, walking, aiming), `spellbook.gd` (keys, your own words, finds), `word_player.gd` (says and records your own words), the opponent (`rival.gd`), rounds (`duel.gd`), the trainer, dummies, hall, camera, lights, and `main.gd`, which connects everything. `settings.gd` is the list of all options: a new option is one line there and one in `main.gd`. `hall_plan.gd` has the measurements of the room |
-| `fx/` | `fx.gd` makes every effect. `storm.gd` is the weather that strong magic makes in the hall, `floor_memory.gd` what it leaves on the floor |
+| `fx/` | `fx.gd` makes every effect, `floor_memory.gd` what magic leaves on the floor |
 | `shaders/` | Cartoon light, ink lines, spells, particles |
 | `ui/` | First page, word tiles, health, heat ribbon, spellbook, lab, settings page |
 | `audio/` | Sounds, all made by `tools/build_sounds.py` |
@@ -232,7 +236,6 @@ Ask first whether it follows from the ones there are. Haste, Slow, Seek, Orbit, 
 - The word tiles are only drawn again when one changes.
 - `fx.gd` keeps single particles in three shared systems with a fixed size. When much is going on, each blast gets fewer particles.
 - Showers of sparks, ice splinters, spikes, pillars of flame and lightning with its branches are whole meshes that work out their own movement in the vertex shader. Each is one draw call, however many sparks it has, and there is a fixed number of each.
-- Snow, embers, sparks and rain are one draw call together. Each flake finds its place from its own luck and the time, in a box round the camera. Quality sets how many there are.
 - The floor's memory is one small picture (216 by 392 dots) that is painted on and slowly faded, never drawn anew. A hundred frozen and burnt places cost the same as none.
 - At most 32 things fit in the hands and 72 in the air. The thinnest fade first. Pieces under 0.25 mana cannot be split.
 - `light_director.gd` allows 7 spell lights at once. Only 0, 1 or 2 of them cast shadows, depending on quality.

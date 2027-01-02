@@ -16,7 +16,7 @@
 [ext_resource type="Script" path="res://ui/settings_page.gd" id="14"]
 [ext_resource type="Script" path="res://ui/lab_panel.gd" id="15"]
 [ext_resource type="Script" path="res://game/rival_view.gd" id="16"]
-[ext_resource type="Script" path="res://fx/air_motes.gd" id="17"]
+[ext_resource type="Script" path="res://fx/air_glow.gd" id="17"]
 [ext_resource type="Shader" path="res://shaders/hurt.gdshader" id="18"]
 [ext_resource type="Script" path="res://ui/start_page.gd" id="19"]
 [ext_resource type="Shader" path="res://shaders/ripple.gdshader" id="20"]
@@ -50,7 +50,7 @@ script = ExtResource("16")
 
 [node name="Mage" parent="Rival" instance=ExtResource("3")]
 
-[node name="AirMotes" type="MultiMeshInstance3D" parent="."]
+[node name="AirGlow" type="Node" parent="."]
 script = ExtResource("17")
 
 [node name="Player" type="Node" parent="."]

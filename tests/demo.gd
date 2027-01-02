@@ -482,3 +482,23 @@ func _power() -> void:
 			_walk_by(p, way * 0.6)
 			_look_at(p, aim)
 			await process_frame
+
+
+## Mana in the hall, seen by somebody who walks to the middle and gathers it all.
+func _mana() -> void:
+	game.start_duel(0, 3)
+	await _wait(0.2)
+	game.duel.until = 1.0e9                      # the count never ends, so nobody fights
+	var p: Player = game.player
+	for spot: Vector3 in [Vector3(-8.0, 0, 15.0), Vector3(0, 0, 11.0), Vector3(0, 0, 4.0)]:
+		p.place(spot, 0.0)
+		_look_at(p, Vector3(0, 0.4, 0))
+		await _wait(0.6)
+	for i in 7:
+		var got: float = game.sim.air.take(p.caster.pos, SpellSim.GATHER_MANA)
+		game.air_glow.pull(0, p.caster.pos, got / SpellSim.GATHER_MANA)
+		await _wait(0.45)
+	await _wait(0.4)
+	p.place(Vector3(0, 0, 9.0), 0.0)
+	_look_at(p, Vector3(0, 0.4, 2.0))
+	await _wait(1.0)

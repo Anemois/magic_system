@@ -38,6 +38,7 @@ const ROAM_PACE := 6.0                     # for each Push
 const ROAM_NEAR := 4.6                     # how close it stays to whoever it is after
 const WALL_AT := 6.0                       # how far away you can raise a wall
 const FENCE_REACH := 5.0
+const LINK_EVERY := 104                    # steps between sparks from orb to orb
 const LIKES := 1.5                         # how much more it wants what is unlike it
 
 
@@ -55,6 +56,7 @@ static func let_out(sim: SpellSim, b: SpellBody, c: Caster) -> void:
 			far = clampf(-c.hand_pos().y / c.aim.y, 1.8, far)
 		b.pos = c.pos + flat * maxf(clear_way(sim, c.pos + Vector3(0, 1, 0), flat, far) - 0.3, 0.5)
 		b.pos.y = STANDS_AT
+		keep_clear(sim, b)
 		b.vel = Vector3.ZERO
 		b.planted = true
 		sim.events.append({type = "planted", pos = b.pos, id = b.id})
@@ -121,6 +123,9 @@ static func place(it: RefCounted) -> Vector3:
 ## The nearest thing that is not its mage's, and rather what is unlike it: cold
 ## magic wants something hot, charge wants something wet.
 static func prey(sim: SpellSim, b: SpellBody, within: float) -> RefCounted:
+	var mage := sim.casters[b.caster].body
+	if b.lives() and mage != null and mage.beaten():      # its will was theirs
+		return null
 	var best: RefCounted = null
 	var least := INF
 	var own := b.skin()
@@ -176,6 +181,7 @@ static func let_go(sim: SpellSim, b: SpellBody, dt: float) -> void:
 			b.kids.erase(k)
 			b.kids.append_array(k.kids)
 			sim._give_back(b.pos, k.bulk())
+			b.opened = b.is_shell and b.kids.is_empty()
 		return
 	var all := k.total_mana()
 	var part := maxf(2.0, all * 0.25) if k.is_shell else maxf(0.6, all * 0.17)
@@ -184,6 +190,7 @@ static func let_go(sim: SpellSim, b: SpellBody, dt: float) -> void:
 		piece = k.slice(part / all, true)
 	else:
 		b.kids.erase(k)
+		b.opened = b.is_shell and b.kids.is_empty()      # that was the last of it
 	var shot := piece
 	if not piece.is_shell:                          # loose, it would be gone before it arrives
 		sim._give_back(from, piece.bulk() * THROW_WASTE)
@@ -210,9 +217,10 @@ static func let_go(sim: SpellSim, b: SpellBody, dt: float) -> void:
 ## time, and to others of its kind.
 static func crackle(sim: SpellSim, b: SpellBody, dt: float) -> void:
 	b.clock += dt * b.hurry()
+	if sim.step_count % LINK_EVERY == 0:             # its own beat, or it would spark without a pause
+		link(sim, b)
 	if b.clock < 1.3 or b.age < SpellSim.ARMING:
 		return
-	link(sim, b)
 	var c := sim.casters[b.caster]
 	var it: RefCounted = aimed_at(sim, c, CRACKLE_REACH * 1.5) if b.holder == null else null
 	if it == null:
@@ -296,10 +304,12 @@ static func follow(sim: SpellSim, b: SpellBody, dt: float) -> void:
 			b.facing = b.facing.lerp((place(b.prey) - b.pos).normalized(), 1.0 - exp(-6.0 * dt)).normalized()
 		else:
 			b.facing = b.facing.lerp(c.aim, 1.0 - exp(-4.0 * dt)).normalized()
-	var way := goal - b.pos
+	var there := in_hall(sim, goal)                 # with a wall beside you it goes over your head
+	var way := there + Vector3(0, 0.7 * there.distance_to(goal), 0) - b.pos
 	b.vel = way.limit_length(FOLLOW_PACE * minf(way.length() * 0.6 + 0.2, 1.4))
 	b.pos += way.limit_length(b.vel.length() * dt)
 	b.pos.y = clampf(b.pos.y, 0.5, 6.0)
+	keep_clear(sim, b)
 
 
 ## Sent away: it flies off, finds somebody and hangs about near them.
@@ -314,20 +324,33 @@ static func roam(sim: SpellSim, b: SpellBody, dt: float) -> void:
 		var at := place(b.prey)
 		var side := b.pos - at
 		side.y = 0.0
-		side = side.normalized().rotated(Vector3.UP, 0.14) if side.length() > 0.1 else Vector3.RIGHT
-		var goal := at + side * ROAM_NEAR + Vector3(0, 0.9, 0)
+		side = side.normalized().rotated(Vector3.UP, 0.14 * b.turns) if side.length() > 0.1 else Vector3.RIGHT
+		var goal := in_hall(sim, at + side * ROAM_NEAR + Vector3(0, 0.9, 0))
+		if Vector2(goal.x - b.pos.x, goal.z - b.pos.z).length() < 0.3:      # the wall is in the way: back again
+			b.turns = -b.turns
 		want = (goal - b.pos).limit_length(1.0) * pace
 		b.facing = b.facing.lerp((at - b.pos).normalized(), 1.0 - exp(-6.0 * dt)).normalized()
 	b.vel = b.vel.lerp(want, 1.0 - exp(-4.0 * dt))
 	b.pos += b.vel * dt
-	var end := sim.bounds.end
-	b.pos = b.pos.clamp(sim.bounds.position + Vector3(0.6, 0.8, 0.6), Vector3(end.x - 0.6, 4.0, end.z - 0.6))
+	b.pos.y = clampf(b.pos.y, 0.5, 4.0)
+	keep_clear(sim, b)
+
+
+## What stays with somebody goes round columns, and does not hide in a wall.
+static func keep_clear(sim: SpellSim, b: SpellBody) -> void:
+	b.pos = in_hall(sim, b.pos)
 	for p in sim.pillars:
 		var away := Vector2(b.pos.x - p.x, b.pos.z - p.y)
 		if away.length() < p.z + 0.5:
 			away = away.normalized() * (p.z + 0.5)
 			b.pos.x = p.x + away.x
 			b.pos.z = p.y + away.y
+
+
+static func in_hall(sim: SpellSim, p: Vector3) -> Vector3:
+	var low := sim.bounds.position + Vector3(0.6, 0, 0.6)
+	var high := sim.bounds.end - Vector3(0.6, 0, 0.6)
+	return Vector3(clampf(p.x, low.x, high.x), p.y, clampf(p.z, low.z, high.z))
 
 
 # --- beams and waves -------------------------------------------------------

@@ -64,6 +64,7 @@ var flow := 0.0                            # mana per second it uses up
 var prey: RefCounted                       # the target or magic it is after
 var facing := Vector3.FORWARD
 var angle := 0.0                           # place on its circle, or turn of its whirl
+var turns := 1.0                           # which way round somebody it goes, if it was sent away
 var age := 0.0
 var clock := 0.0                           # beats for jets and fields
 var throw_clock := 0.0                     # and for letting go of what it holds

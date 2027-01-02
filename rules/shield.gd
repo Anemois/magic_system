@@ -31,6 +31,11 @@ func radius() -> float:
 	return WIDE * pow(0.5, focus * 0.5)
 
 
+## What it will still hold after this many seconds: a small one is gone in no time.
+func health_in(seconds: float) -> float:
+	return maxf(0.0, health - HOLDS * FADES * pow(4.0, focus) * seconds)
+
+
 func share() -> float:
 	return clampf(health / most(), 0.0, 1.0)
 
@@ -72,7 +77,7 @@ static func step(sim: SpellSim, c: Caster, dt: float) -> void:
 	if s == null:
 		return
 	s.age += dt
-	s.health -= HOLDS * FADES * pow(4.0, s.focus) * dt
+	s.health = s.health_in(dt)
 	if s.health <= 0.0 or c.body != null and (c.body.beaten() or c.body.frozen > 0.0):
 		lower(sim, c)
 

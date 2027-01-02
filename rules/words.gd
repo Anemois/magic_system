@@ -37,13 +37,13 @@ const HINTS: Array[String] = [
 ]
 
 const LAWS: Array[String] = [
-	"Takes 4 mana from the air where you stand. Mana holds heat and charge, and it is the fuel that burns. After a Shell, a Gather starts a new layer: the next words go to that one.",
+	"Takes 4 mana from the air where you stand. Mana holds heat and charge, and it is the fuel that burns. More than three are heavy: you walk and cool slower. After a Shell, a Gather starts a new layer: the next words go to that one.",
 	"Everything loose gets one degree hotter. Hot, dry mana burns and heats itself. Ice melts, and hot water swells into steam.",
 	"Everything loose gets colder and draws water from the air. Wet mana cannot burn. Holding something cold also cools your hands.",
 	"Everything loose gets one volt more. Charge leaps to whoever is near, and jumps between charged things that stand close to each other. Every jump leaves heat behind.",
 	"Cools your hand over 0.2 seconds. Add heat before it sinks in and you get a shock. It also takes some heat out of the outer layer.",
 	"Puts one wall round everything you hold. It opens when it hits something or when the pressure wins. Two walls are thicker than one. With empty hands it is a shield, and Pull makes that smaller and stronger.",
-	"A hole. Loose magic streams out of your hands and follows your aim: the more there is, the longer. Sealed magic leaks out, and if it also pulls, it leaks towards whatever comes near.",
+	"A hole. Loose magic streams out of your hands and follows your aim: the more there is, the longer, until your next word or a dash. Sealed magic leaks out, and if it also pulls, it leaks towards whatever comes near.",
 	"Every piece becomes two halves, side by side.",
 	"Throws it forward. A wall keeps it together on the way; loose magic spreads into a wave. After Root it cannot fly, so it grows out of the ground.",
 	"Draws things together. Loose pieces in your hand melt into one, and what is in a shell is squeezed. Thrown, it bends towards others and they towards it. Not thrown, it is drawn to you and stays by your side.",

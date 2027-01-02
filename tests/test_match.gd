@@ -199,6 +199,14 @@ func _test_duel() -> void:
 	await create_timer(0.5).timeout
 	_check("and closing it goes on", game.speed == 1.0 and sim.time() - was > 0.3)
 
+	await _keys_paused(KEY_TAB)
+	await _keys_paused(KEY_F)
+	await _keys_paused(KEY_D)
+	await _keys_paused(KEY_SPACE)
+	await _keys_paused(KEY_TAB)
+	await create_timer(0.2).timeout
+	_check("keys pressed over an open book do not pile up", not game._busy() and game.me.hand.is_empty() and game.player.dashes == 2.0)
+
 	# It fights
 	var said := 0
 	var moved := 0.0
@@ -244,6 +252,10 @@ func _test_duel() -> void:
 	game.rival.me.body.health = 0.0
 	await create_timer(4.0, true, false, true).timeout
 	_check("two rounds win the duel", game.start.visible and game.start.title == "You win", game.start.line)
+	await _keys_paused(KEY_TAB)
+	_check("the book opens over the last page", game.page.visible and not game.start.visible)
+	await _keys_paused(KEY_TAB)
+	_check("and behind it is that page again, not a dead hall", game.start.visible and game.start.title == "You win")
 	await _keys_paused(KEY_ESCAPE)
 	await create_timer(0.3).timeout
 	_check("then the practice hall is as it was", game.duel == null and sim.air == null and sim.casters.size() == 1 and sim.targets.size() == game.practice.size() and game.get_node("Dummies").visible and not game.rival_view.visible)
@@ -291,7 +303,65 @@ func _test_trainer() -> void:
 	_check("Gather takes it down", game.me.shield == null and game.me.hand.size() == 1)
 	game.me.hand.clear()
 	await create_timer(1.5).timeout
+	await _test_lost_spells()
+	await _test_page_in_duel()
 	_check("nobody loses in practice", not game.me.body.beaten() and not game.foe.body.beaten())
 	game.start_practice()
 	await create_timer(0.3).timeout
 	_check("and it can be sent away", game.trainer == null and game.sim.casters.size() == 1 and not game.rival_view.visible)
+
+
+## A spell that is gone without a shot: what else you have must stay.
+func _test_lost_spells() -> void:
+	game.trainer._next = INF
+	game.foe.hand.clear()
+	game.sim.world.clear()
+	game.me.body.heal(0.0)
+	game.me.heat = 0
+	game.record = null
+	game.foe.cast_id = game._new_cast()
+	for word: Words.Id in [Words.Id.GATHER, Words.Id.KINDLE, Words.Id.CHILL]:
+		game.sim.say(word, 1)
+		game.foe.heat = 0
+		game.foe.chill = 0
+	await create_timer(0.1).timeout
+	_check("somebody else can put out their own flame", game.record == null and not game.foe.hand.is_empty() and not game.foe.hand[0].lit)
+	game.foe.hand.clear()
+	await _keys([[KEY_F, 0.5], [KEY_F, 0.5], [KEY_C, 0.4], [KEY_S, 0.3], [KEY_Q, 0.3], [KEY_V, 0.4]])
+	_button(MOUSE_BUTTON_LEFT, true)
+	_button(MOUSE_BUTTON_LEFT, false)
+	await create_timer(0.9).timeout
+	_check("a spirit that hit nobody has a true report", game.hud._title == "Spark spirit" and game.hud._detail == "It stays with you.", "%s: %s" % [game.hud._title, game.hud._detail])
+	var spirit := func() -> bool: return game.sim.world.any(func(b: SpellBody) -> bool: return b.lives() and b.bound())
+	await _keys([[KEY_F, 0.4]])
+	game.me.hand.clear()                              # as if it had leaked away
+	await _keys([[KEY_S, 0.1]])
+	_check("a shield goes up although the last spell was never shot", game.me.shield != null)
+	await create_timer(1.3).timeout
+	_check("and it stays up, and so does your spirit", game.me.shield != null and spirit.call())
+	await _keys([[KEY_F, 0.5]])
+	game.me.hand.clear()
+	await create_timer(1.3).timeout
+	_check("a spell that leaks away sends off nobody", spirit.call() and game.record.released >= 0.0)
+	game.sim.world.clear()
+	await _keys([[KEY_F, 0.5], [KEY_F, 0.5], [KEY_F, 0.4]])
+	game.me.heat = 1750
+	game.sim._hurt(game.me.body, 3.0, game.foe.pos, SpellBody.State.FIRE, game.foe.cast_id)
+	await create_timer(0.3).timeout
+	_check("a spell that a hit burst is not blamed on your last word", game.hud._title == "Shaken loose" and game.hud._detail.contains("hit"), game.hud._detail)
+
+
+## Time stands still behind a page. The first moment after it has no length, and
+## nobody may be thrown out of the hall by that.
+func _test_page_in_duel() -> void:
+	game.start_duel(0, 3)
+	await create_timer(0.3).timeout
+	var at: Vector3 = game.me.pos
+	for i in 3:
+		game._open_page(game.options)
+		for n in 3:
+			await process_frame
+		game._close_pages()
+		for n in 3:
+			await process_frame
+	_check("a page in a duel leaves you where you were", game.me.pos.is_finite() and game.me.pos.distance_to(at) < 0.5 and game.player.velocity.is_finite(), str(game.me.pos))

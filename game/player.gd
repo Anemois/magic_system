@@ -220,7 +220,7 @@ func _go_up() -> void:
 
 
 func dash() -> bool:
-	if dashes < 1.0 or _dash_left > 0.0 or held or caster.stuck():
+	if dashes < 1.0 or _dash_left > 0.0 or held or not caster.can_dash():
 		return false
 	var there: Vector3
 	if rig.want_low:                            # no cursor down here: along your walk, or away
@@ -317,7 +317,7 @@ func _walk(delta: float) -> void:
 	for t in targets:                            # round the dummies, not through them
 		if t.pos.y < 0.8 and absf(caster.pos.y - t.pos.y) < 1.5:
 			caster.pos = HallPlan._push_out(caster.pos, Vector2(t.pos.x, t.pos.z), 0.85)
-	velocity = ((caster.pos - before) / delta).limit_length(DASH_SPEED)
+	velocity = ((caster.pos - before) / maxf(delta, 0.0001)).limit_length(DASH_SPEED)
 	caster.moving = velocity.length() > 0.6
 	_stuck = _stuck + delta if goal != Vector3.INF and velocity.length() < 0.4 else 0.0
 	if _stuck > 0.4 and not walk_held:

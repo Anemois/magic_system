@@ -4,6 +4,7 @@ shader_type spatial;
 
 #include "toon_light.gdshaderinc"
 #include "scars.gdshaderinc"
+#include "air_glow.gdshaderinc"
 
 uniform vec3 stone_a : source_color = vec3(0.43, 0.38, 0.50);
 uniform vec3 stone_b : source_color = vec3(0.54, 0.47, 0.57);
@@ -12,11 +13,6 @@ uniform vec3 inlay : source_color = vec3(0.74, 0.49, 0.2);
 uniform vec3 sky_tint : source_color = vec3(0.30, 0.36, 0.72);
 uniform float fill = 0.16;
 uniform float gloss = 1.0;
-
-// In a duel the floor glows where there is mana in the air.
-global uniform sampler2D air_map : filter_linear, repeat_disable;
-global uniform vec4 air_room;            // corner x and z, and one over the size
-global uniform float air_shown;
 
 varying vec3 world_pos;
 
@@ -48,16 +44,12 @@ void fragment() {
 	float brass = 1.0 - smoothstep(0.045, 0.045 + fwidth(line) + 0.002, line);
 	c = mix(c, inlay, brass);
 
-	vec3 glow = scarred(c, scars_at(world_pos.xz), world_pos.xz, edge);
+	vec3 mana = air_floor(c, world_pos.xz, edge);
+	vec3 glow = mana + scarred(c, scars_at(world_pos.xz), world_pos.xz, edge);
 	ALBEDO = c;
 	SPECULAR = 0.0;
 	ROUGHNESS = 0.3;
 	EMISSION = c * sky_tint * fill + glow;
-	if (air_shown > 0.0) {
-		float mana = texture(air_map, (world_pos.xz - air_room.xy) * air_room.zw).r;
-		float bands = floor(clamp(mana * 1.1, 0.0, 2.0) * 6.0 + 0.5 * vnoise(world_pos.xz * 1.7 + TIME * 0.12)) / 6.0;
-		EMISSION += vec3(0.16, 0.42, 0.95) * bands * bands * 0.15 * air_shown * smoothstep(0.0, 0.05, edge);
-	}
 
 	vec2 tilt = (vec2(hash12(cell), hash12(cell + 31.0)) - 0.5) * 0.075;
 	vec3 n = normalize(vec3(tilt.x, 1.0, tilt.y));
@@ -74,7 +66,7 @@ void light() {
 		float a = dot(h, side) / nh / 0.085;
 		float b = dot(h, along) / nh / 0.20;
 		float streak = exp(-(a * a + b * b));
-		streak = 0.55 * smoothstep(0.18, 0.26, streak) + 0.45 * smoothstep(0.6, 0.68, streak);
-		SPECULAR_LIGHT += LIGHT_COLOR * streak * sqrt(ATTENUATION) * 0.05 * gloss;
+		streak = 0.65 * smoothstep(0.10, 0.55, streak) + 0.35 * smoothstep(0.55, 0.95, streak);      // soft, or a blast stands on a bar of light
+		SPECULAR_LIGHT += LIGHT_COLOR * streak * ATTENUATION * 0.045 * gloss;
 	}
 }

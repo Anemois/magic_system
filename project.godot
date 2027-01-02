@@ -43,6 +43,14 @@ air_room={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)
 }
+air_pull_0={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+air_pull_1={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
 air_shown={
 "type": "float",
 "value": 0.0
@@ -54,18 +62,6 @@ blast_wind={
 scar_map={
 "type": "sampler2D",
 "value": ""
-}
-storm={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-storm_drift={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-storm_flash={
-"type": "float",
-"value": 0.0
 }
 open_view={
 "type": "vec4",

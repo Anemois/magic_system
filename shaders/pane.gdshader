@@ -50,11 +50,13 @@ void fragment() {
 	float close = smoothstep(2.4, 1.2, -VERTEX.z);      // thin right before your eyes
 	float pane = (0.20 + 0.11 * focus) * (1.0 - gone) * mix(1.0, 0.45, close);
 	float rim = smoothstep(0.955, 0.985, r);
-	float wave = struck * smoothstep(0.16, 0.0, abs(r - (1.0 - struck) * 1.15));
+	float front = abs(r - (1.0 - struck) * 1.15);
+	float wave = struck * (1.0 - smoothstep(0.010, 0.022, front));      // the blow runs outwards as a thin line,
+	float lit = struck * (1.0 - smoothstep(0.05, 0.30, front));         // and the lead it passes lights up
 	vec3 c = glass;
 	c = mix(c, hue * 1.5, max(lead, rim));
-	c = mix(c, vec3(2.2, 2.0, 1.7), clamp(wave + 0.5 * struck * (1.0 - gone), 0.0, 1.0));
+	c = mix(c, hue * 1.2 + 1.3, clamp(wave + lit * max(lead, rim) + 0.35 * lit * (1.0 - gone), 0.0, 1.0));
 	c = mix(c, vec3(1.7, 0.45, 0.25), 0.7 * smoothstep(0.6, 1.0, worn) * max(lead, rim));
 	ALBEDO = c;
-	ALPHA = clamp(max(max(pane, lead * mix(0.75, 0.22, gone) * mix(1.0, 0.7, close)), max(rim * 0.95, wave * 0.8)) + struck * 0.25 * (1.0 - gone), 0.0, 1.0);
+	ALPHA = clamp(max(max(pane, lead * mix(0.75, 0.22, gone) * mix(1.0, 0.7, close)), max(rim * 0.95, wave * 0.9)) + lit * (0.22 * (1.0 - gone) + 0.6 * lead), 0.0, 1.0);
 }

@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // tube. INSTANCE_CUSTOM: x age, y strength, z state, w seed.
 
 #include "toon_light.gdshaderinc"
-#include "state_colors.gdshaderinc"
+#include "magic.gdshaderinc"
 
 varying flat int state;
 varying flat float seed;
@@ -31,8 +31,7 @@ void fragment() {
 	if (keep < 0.0) {
 		discard;
 	}
-	vec3 c = mix(DARK_C[state], LIGHT_C[state], smoothstep(0.15, 0.17, keep));
-	c = mix(c, DARK_C[state] * 0.55, 1.0 - smoothstep(0.015, 0.03, keep));
+	vec3 c = tones(state, keep, 0.05, 0.17, 0.38);
 	if (state == 3 || state == 7) {
 		c = mix(c, vec3(2.6, 2.2, 3.2), step(abs(vnoise(vec2(a * 2.0, up * 5.0) + floor(TIME * 15.0) * 2.7) - 0.5), 0.05));
 	}

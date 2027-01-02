@@ -28,13 +28,12 @@ void fragment() {
 		float wave = smoothstep(0.05, 0.02, abs(r - beat * 0.93)) * (1.0 - beat);
 		ALBEDO = LIGHT_C[8];
 		ALPHA = max(line * 0.75, wave * 0.8) * strength;
-	} else if (look > 8) {                       // twelve marks and rings, like a clock running wrong
+	} else if (look > 8) {                       // time runs wrong here: ripples that creep or race inwards
 		float speed = look == 9 ? 0.10 : 1.6;
-		float marks = step(0.90, r) * step(r, 0.99) * step(0.72, fract((a / TAU + TIME * speed * 0.16) * 12.0));
-		float hand = smoothstep(0.035, 0.02, abs(sin(a - TIME * speed * 2.4)) * r) * step(0.0, cos(a - TIME * speed * 2.4)) * step(r, 0.86);
-		float rings = smoothstep(0.03, 0.012, abs(fract(r * 3.0 - TIME * speed * 0.6) - 0.5) * 0.33) * step(r, 0.88) * (1.0 - r * 0.6);
-		ALBEDO = look == 9 ? vec3(0.40, 0.55, 1.5) : vec3(2.2, 1.7, 0.45);
-		ALPHA = max(max(marks * 0.9, hand * 0.7), rings * 0.55) * strength * step(r, 1.0);
+		float bent = r + 0.05 * sin(a * 3.0 + TIME * speed * 3.0) + 0.03 * sin(a * 7.0 - TIME * speed * 2.0);
+		float rings = smoothstep(0.03, 0.012, abs(fract(bent * 3.0 + TIME * speed * 0.6) - 0.5) * 0.33);
+		ALBEDO = look == 9 ? vec3(0.30, 0.42, 1.3) : vec3(2.2, 1.7, 0.45);
+		ALPHA = (rings * 0.5 + 0.10 * smoothstep(0.5, 1.0, r)) * strength * smoothstep(1.0, 0.82, r);
 	} else {
 		float moving = look == 2 || look == 5 ? 0.0 : TIME;
 		float n = vnoise(vec2(a * 2.5 + seed, seed)) * 0.5 + vnoise(p * 5.0 + vec2(seed, moving * 0.9)) * 0.5;

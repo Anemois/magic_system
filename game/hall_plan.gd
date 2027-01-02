@@ -6,6 +6,7 @@ const HALF_WIDE := 13.0                    # wall to middle
 const HALF_LONG := 24.0
 const HIGH := 17.0
 const SHELF_FACE := 12.2                   # how far out you can walk or fly
+const ELBOW := 0.3                         # or your hand would be in the books, and every spell burst there
 const COLUMN_X := 8.0
 const COLUMN_RADIUS := 0.42
 const COLUMN_HIGH := 9.4
@@ -68,7 +69,7 @@ static func bounds() -> AABB:
 
 ## Pushes a walking thing out of walls, columns and tables.
 static func keep_inside(p: Vector3, radius: float) -> Vector3:
-	p.x = clampf(p.x, -SHELF_FACE + radius, SHELF_FACE - radius)
+	p.x = clampf(p.x, -SHELF_FACE + radius + ELBOW, SHELF_FACE - radius - ELBOW)
 	p.z = clampf(p.z, -HALF_LONG + 2.2 + radius, HALF_LONG - 2.4 - radius)
 	for c in pillars():
 		p = _push_out(p, Vector2(c.x, c.y), COLUMN_RADIUS + 0.12 + radius)

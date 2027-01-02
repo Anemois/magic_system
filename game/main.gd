@@ -37,7 +37,6 @@ var _movie_time := 0.0
 var _next_cast := 1
 var _last_shown := 0                       # the newest cast that was reported
 var _blocked_until := 0.0
-var _chill_ends := -1.0
 var _wind := Vector4.ZERO
 var _back_to_start := false                 # the settings were opened from there
 var _fallen := 0.0
@@ -53,6 +52,7 @@ var _worst := 0.0
 var _worst_shown := 0.0
 var _stats_timer := 0.0
 var _real_mouse := false                    # false in tests and recordings
+var by_frames := false                      # time goes by frames instead of the clock, for tests/stress.gd
 var _captured_at := 0                       # frame, to skip the jump when the mouse is caught
 var _walk_mark := 0.0
 var _glow := OmniLight3D.new()              # keeps the mage easy to find from up high
@@ -72,10 +72,11 @@ var _walk_spot := Vector3.ZERO
 @onready var lab: LabPanel = $Screen/Lab
 @onready var start: StartPage = $Screen/Start
 @onready var impact: ColorRect = $Screen/Impact
+var ears := SoundStage.new()
 @onready var ripple: ColorRect = $Screen/Ripple
 @onready var edges: ColorRect = $Screen/Hurt
 @onready var rival_view: RivalView = $Rival
-@onready var motes: AirMotes = $AirMotes
+@onready var air_glow: AirGlow = $AirGlow
 var dummies: Array[Dummy] = []
 
 
@@ -87,8 +88,7 @@ func _ready() -> void:
 	painter.fx = fx
 	painter.lights = lights
 	fx.lights = lights
-	fx.storm.setup(hall)
-	fx.storm.sounds = sounds
+	ears.setup(sim, sounds, me)
 	if DisplayServer.get_name() != "headless" and not OS.has_feature("movie"):
 		_real_mouse = true
 		book.load_saved()
@@ -118,7 +118,7 @@ func _ready() -> void:
 	options.book = book
 	options.settings = settings
 	options.resumed.connect(_close_pages)
-	options.leave.connect(func() -> void: _open_start("Magic Duel", "" if duel == null else "Your duel is waiting. Esc goes back to it."))
+	options.leave.connect(func() -> void: _open_start("Magic Duel", "" if duel == null or duel.phase == Duel.Phase.OVER else "Your duel is waiting. Esc goes back to it."))
 	start.settings = settings
 	start.chose_duel.connect(start_duel)
 	start.chose_practice.connect(start_practice)
@@ -145,7 +145,7 @@ func _ready() -> void:
 		_use_setting(o.key)
 	fx.warm_up(Vector3(0, 0.6, -HallPlan.HALF_LONG + 1.5))
 	_ticks_from = Time.get_ticks_usec()
-	motes.fill(null)
+	air_glow.fill(null)
 	_read_arguments()
 	if _real_mouse and OS.get_cmdline_user_args().is_empty():
 		_open_start("Magic Duel", "")
@@ -192,7 +192,7 @@ func _read_arguments() -> void:
 
 
 func now() -> float:
-	return _movie_time if OS.has_feature("movie") else _clock_from + (Time.get_ticks_usec() - _ticks_from) / 1e6 * speed
+	return _movie_time if by_frames or OS.has_feature("movie") else _clock_from + (Time.get_ticks_usec() - _ticks_from) / 1e6 * speed
 
 
 ## Slows down everything, with the clock that times your words.
@@ -228,7 +228,7 @@ func _empty_hall() -> void:
 	me.heat = 0
 	me.drop = false
 	hud.clear()
-	fx.storm.clear()
+	ears.hush()
 	fx.scars.wipe()
 
 
@@ -248,6 +248,7 @@ func start_practice(with_trainer := false) -> void:
 	rival = null
 	trainer = null
 	foe = null
+	ears.foe = null
 	hud.duel = null
 	me.body = null
 	sim.air = null
@@ -262,7 +263,7 @@ func start_practice(with_trainer := false) -> void:
 	player.targets = sim.targets.filter(func(t: Target) -> bool: return t.owner != 0)
 	player.held = false
 	player.place(HallPlan.START, 0.0)
-	motes.fill(null)
+	air_glow.fill(null)
 	rival_view.visible = with_trainer
 	$Dummies.visible = true
 	_set_mouse()
@@ -272,6 +273,7 @@ func start_practice(with_trainer := false) -> void:
 func _add_foe() -> void:
 	foe = Caster.new()
 	foe.index = 1
+	ears.foe = foe
 	sim.casters.append(foe)
 	for c in sim.casters:
 		c.body = Target.new()
@@ -293,7 +295,7 @@ func start_duel(level: int, luck := randi()) -> void:
 	sim.targets = []
 	_add_foe()
 	sim.air = Air.new(sim.bounds)
-	motes.fill(sim.air)
+	air_glow.fill(sim.air)
 	rival = Rival.new(sim, foe, me, level, luck, _new_cast)
 	rival.learned = notes                      # it keeps its notes from duel to duel
 	rival_view.visible = true
@@ -322,23 +324,24 @@ func _run_duel(delta: float) -> void:
 			pass
 		"fight":
 			hud.show_banner("Duel!", "", 0.9)
-			sounds.play("brace", 0.7, 0.0)
+			ears.cue("fight")
 		"round":
-			me.hand.clear()
+			if record != null and record.released < 0.0:
+				_drop_record()
 			var line := "%d to %d" % [duel.wins[0], duel.wins[1]]
 			hud.show_banner(["You win the round", "%s wins the round" % rival.level.name, "Both of you fall"][duel.last_winner], line, Duel.PAUSE)
-			sounds.play("boom_big", 0.6, -3.0)
+			ears.cue("round")
 		"next":
 			_next_round()
 		"over":
 			_end_duel()
 		var number:
 			hud.show_banner(number, "Round %d" % duel.round_number, 0.95)
-			sounds.play("rune", 0.75, -4.0)
+			ears.cue("count")
 	if rival.dashed:
 		rival.dashed = false
 		fx.dash(rival.me.pos, rival.velocity)
-		sounds.play_at("dash", rival.me.pos, randf_range(0.85, 0.95), -4.0)
+		ears.cue("rival_dash")
 
 
 func _end_duel() -> void:
@@ -431,7 +434,7 @@ func _anything_to_shoot() -> bool:
 
 func _on_went_down() -> void:
 	_set_mouse()
-	sounds.play("dash", 1.5, -14.0)
+	ears.cue("came_down")
 
 
 ## The pointer comes back on top of whatever you were aiming at.
@@ -502,8 +505,8 @@ func _key(key: int, ctrl: bool) -> void:
 			_open_page(options)
 	elif action == "book":
 		_open_page(page)
-	elif options.visible or start.visible:
-		return
+	elif options.visible or start.visible or page.visible and duel != null:
+		return                                   # the clock stands still, nothing may pile up
 	elif word >= 0:
 		hud.pressed(word)
 		_press_word(word)
@@ -554,7 +557,6 @@ func _use_setting(key: String) -> void:
 				player.use_first_person(first)
 				_set_mouse()
 		"flashes":
-			fx.storm.flashes = settings.on(key)
 			lights.gentle = not settings.on(key)
 		"arrow": player.arrow_long = settings.num(key)
 		"quick": player.quick_shots = settings.on(key)
@@ -612,7 +614,7 @@ func _make_word() -> void:
 		hud.show_note("Not in a duel", "You can make words in the practice hall")
 	elif not own.making:
 		own.start_making()
-		sounds.play("rune", 1.2, -4.0)
+		ears.cue("start_word")
 	else:
 		own.making = false
 		if own.steps.is_empty():
@@ -622,12 +624,10 @@ func _make_word() -> void:
 		if w.is_empty():
 			hud.show_note("Too deep or too many", "It could not be made into a word")
 			return
-		sounds.play("chill_done", 1.0, -4.0)
+		ears.cue("word_made")
 		me.hand.clear()                          # it is written down now, so your hands are free
 		me.heat = 0
-		record = null
-		hud.record = null
-		lab.record = null
+		_drop_record()
 		if not page.visible:
 			_open_page(page)
 		page.show_own(w.id, true)
@@ -669,6 +669,8 @@ func _say(word: Words.Id) -> void:
 	if sim.time() < _blocked_until or duel != null and not duel.fighting():
 		return
 	hud.hide_hint()
+	if record != null and record.released < 0.0 and me.hand.is_empty():
+		_close_record()                          # that one cracked or leaked away
 	if record == null or record.released >= 0.0:
 		if word != Words.Id.GATHER:              # nothing in your hands: only a shield listens
 			_say_to_shield(word)
@@ -689,8 +691,6 @@ func _say(word: Words.Id) -> void:
 		record = null
 		hud.record = null
 		return
-	if word == Words.Id.CHILL:
-		_chill_ends = sim.time() + 0.17
 	if me.drop:
 		_release()
 		_blocked_until = sim.time() + RECOVERY
@@ -706,15 +706,28 @@ func _say_to_shield(word: Words.Id) -> void:
 
 
 func _release() -> void:
-	if record == null or record.released >= 0.0:
-		sim.release()                            # with empty hands this sends off what circles you
-		return
+	if record != null and record.released < 0.0:
+		_close_record()
+	sim.release()                                # with empty hands this sends off what circles you
+
+
+## Nothing more will be said for this one, whether it was shot or lost.
+func _close_record() -> void:
 	record.released = sim.time()
 	record.title = book.own_name(record.spelled())
 	if record.title == "":
 		record.title = CastRecord.name_of(me.hand)
+	record.broken_by = me.broken_by
 	last_record = record
-	sim.release()
+
+
+## The words that were said so far do not count: nothing will be reported.
+func _drop_record() -> void:
+	if record != null and record.released < 0.0:
+		records.erase(record.id)
+	record = null
+	hud.record = null
+	lab.record = null
 
 
 func _on_fired() -> void:
@@ -728,7 +741,7 @@ func _on_fired() -> void:
 func _on_dash(way: Vector3) -> void:
 	clock.press(now(), sim.dash)
 	fx.dash(me.pos, way)
-	sounds.play("dash", randf_range(0.95, 1.08), -4.0)
+	ears.cue("dash")
 	rig.punch_zoom(6.0)
 
 
@@ -736,7 +749,7 @@ func _on_dash(way: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_movie_time += delta
-	if speed == 0.0:                             # a page is open in the middle of a duel
+	if speed == 0.0 or delta <= 0.0:             # a page is open in a duel, or was until now
 		rig.update(0.0001)
 		return
 	player.update(delta)
@@ -754,16 +767,20 @@ func _process(delta: float) -> void:
 	if player.aiming and not _anything_to_shoot():
 		player.cancel()                          # it cracked or leaked away while you aimed
 	for e in sim.events:
+		ears.hear(e)
+		if e.type == "word" and e.word == Words.Id.GATHER:
+			air_glow.pull(e.get("caster", 0), sim.casters[e.get("caster", 0)].pos, e.share)
 		_show(e)
 	sim.events.clear()
 
 	if record != null and record.released < 0.0:
 		record.heat_line.append(Vector2(sim.time() - record.started, me.heat_ratio()))
 		if me.hand.is_empty() and sim.time() - record.started - record.words[-1].at > 1.0:
-			_release()                           # everything leaked away
+			_close_record()                      # everything leaked away
 
 	_paint(delta)
 	_finish_casts()
+	ears.update(delta)
 	_update_hold(delta)
 	_update_screen(delta)
 
@@ -778,7 +795,6 @@ func _show(e: Dictionary) -> void:
 		"release":
 			_show_release(me, _hands_in_view())
 			mage.throw()
-			sounds.play("throw", randf_range(0.95, 1.05), -5.0)
 			rig.punch_zoom(3.5)
 			rig.kick(Vector3(0, 0.05, -1.3))
 		"overheat":
@@ -792,15 +808,12 @@ func _show(e: Dictionary) -> void:
 			else:
 				hud.show_note("Too hot", "Your shield burst in your hands. Wait longer between words")
 			mage.recoil()
-			sounds.play("crack", 0.8, 0.0)
 		"snuffed":
-			record.notes["snuffed"] = true
-			fx.fizzle(me.hand_pos())
-			sounds.play("fizzle")
+			_note(e.cast_id, "snuffed")
+			fx.fizzle(sim.casters[e.get("caster", 0)].hand_pos())
 		"faded":
 			_note(e.cast_id, "fire_faded" if e.state == SpellBody.State.FIRE else "mana_faded")
 			fx.fizzle(e.pos, 0.8)
-			sounds.play_at("fizzle", e.pos, 1.0, -6.0)
 		"starved":
 			_note(e.cast_id, "starved")
 		"crack", "impact":
@@ -810,26 +823,19 @@ func _show(e: Dictionary) -> void:
 				_note(e.cast_id, "crack")
 				_tell("Bursts", e.cast_id)
 			fx.shards(e.pos)
-			sounds.play_at("crack", e.pos, randf_range(0.9, 1.15), -4.0)
-		"inner_crack":
-			sounds.play("crack", 1.5, -14.0)
 		"change":
 			_tell(e.name, e.cast_id)
 			_show_change(e.name, e.pos)
 		"planted":
-			sounds.play_at("brace", e.pos, 1.3, -6.0)
 			fx.snap(e.pos, Color(0.9, 0.75, 0.5), 0.8)
 		"steam":
 			fx.blast(e.pos, 0.6, 0.4, SpellBody.State.STEAM)
-			sounds.play_at("burst_steam", e.pos, 1.6, -12.0)
 		"swallowed":
 			fx.snap(e.pos, Words.COLORS[Words.Id.PULL], 0.6)
-			sounds.play_at("rune", e.pos, 0.6, -10.0)
 		"arc":
 			_show_arc(e)
 		"spark":
 			fx.thunder(e.pos, e.power * 0.7)
-			sounds.play_at("zap", e.pos, 1.5, -10.0)
 		"blast":
 			_show_blast(e)
 		"hurt":
@@ -842,18 +848,14 @@ func _show(e: Dictionary) -> void:
 		"warded":
 			painter.strike(e.caster, e.power)
 			if e.power > 0.15:
+				fx.flash(e.pos, e.state, 0.8 + 0.1 * minf(e.power, 8.0), 0.18)
 				var hue: Color = Fx.GLOW[e.state]
 				fx.snap(e.pos, hue.lerp(Color(0.6, 0.85, 1.0), 0.5), 0.8 + 0.12 * minf(e.power, 8.0))
-				for i in fx._n(clampi(roundi(e.power * 3.0), 3, 22)):       # what is left of it slides off
-					var way := fx.any_way()
-					fx.streak(e.pos + way * 0.2, way * randf_range(2.0, 6.0), 0.6, 0.32, Fx.SPARK[e.state], -5.0, 0.7)
-				sounds.play_at("shell", e.pos, 0.6 + 0.12 * minf(e.power, 5.0) * randf_range(0.95, 1.05), 0.0)
-				sounds.play_at("clank", e.pos, 1.5, -7.0)
+				fx.spray(e.pos, e.state, 4.0 + minf(e.power, 9.0) * 0.5, 0.6, clampf(e.power * 0.08, 0.10, 0.7), 0.8, sim.casters[e.caster].aim, 0.5, 6.0)      # what is left of it slides off
 				if e.caster == 0:
 					rig.shake(minf(0.1 + e.power * 0.05, 0.6))
 		"broken":
 			fx.shards(e.pos)
-			sounds.play_at("crack" if e.what == "shield" else "burst_ice", e.pos, 0.8, 0.0)
 			if e.what == "shield":
 				painter.forget_shield(e.caster)
 				fx.shards(e.pos + Vector3(0, 0.2, 0))
@@ -862,8 +864,6 @@ func _show(e: Dictionary) -> void:
 			_show_risen(e)
 		"acts":
 			fx.change(e.from, e.state)
-			if e.state != SpellBody.State.BOLT:
-				sounds.play_at("throw", e.from, 1.5, -9.0)
 
 
 func _show_shield(e: Dictionary) -> void:
@@ -872,9 +872,6 @@ func _show_shield(e: Dictionary) -> void:
 	match e.what:
 		"raised", "mended":
 			painter.forget_shield(e.caster)
-			sounds.play_at("brace", at, 1.25, -4.0)
-		"drawn":
-			sounds.play_at("brace", at, 1.25 + 0.28 * e.focus, -3.0)
 		"lowered":
 			painter.forget_shield(e.caster)
 
@@ -887,16 +884,13 @@ func _say_at(text: String, at: Vector3) -> void:
 ## A pillar or a wall breaks through the floor.
 func _show_risen(e: Dictionary) -> void:
 	var high: float = e.tall
-	for i in fx._n(26):
-		var out := fx.any_way()
-		out.y = absf(out.y) + 0.6
-		fx.puff(e.pos + out * Vector3(0.7, 0.1, 0.7), out * Vector3(2.0, 3.2 * high * 0.5, 2.0), randf_range(0.6, 1.2), 0.7, Fx.LOOK_OF[e.state], 0.5, 1.5, Vector2(0.7, 1.0))
-		fx.streak(e.pos + out * 0.4, out * Vector3(3.0, 6.0, 3.0), 0.8, 0.5, Fx.SPARK[e.state], -9.0, 0.3)
-	for i in fx._n(8):
-		fx.chunk(e.pos + fx.any_way() * 0.4, Vector3(randf_range(-2.5, 2.5), randf_range(3.0, 6.0), randf_range(-2.5, 2.5)), randf_range(0.10, 0.2), 0.9, Color(0.35, 0.33, 0.42))
+	fx.ring(e.pos, e.state, 1.6 + 0.3 * high, 0.8)
+	fx.spray(e.pos + Vector3(0, 0.2, 0), e.state, 3.5 + 1.2 * high, 0.9, 0.7, 1.0, Vector3.UP, 1.2)
+	if e.state != SpellBody.State.ICE:
+		fx.plume(Vector3(e.pos.x, 0.02, e.pos.z), 0, e.state, 0.7, high * 1.1, 0.45)
+	for i in fx._n(6):
+		fx.chunk(e.pos + fx.any_way() * 0.4, Vector3(randf_range(-2.5, 2.5), randf_range(3.0, 6.0), randf_range(-2.5, 2.5)), randf_range(0.08, 0.17), 0.9, Color(0.35, 0.33, 0.42))
 	lights.burst(e.pos + Vector3(0, 1, 0), Fx.GLOW[e.state], 7.0, 8.0, 0.35)
-	sounds.play_at("boom_small", e.pos, 0.65, -2.0)
-	sounds.play_at("burst_ice" if e.state == SpellBody.State.ICE else "whoosh", e.pos, 0.8, -4.0)
 	rig.shake(0.2)
 
 
@@ -908,23 +902,18 @@ func _show_rival(e: Dictionary) -> void:
 			rival_view.say(e.word)
 			if e.word == Words.Id.GATHER:
 				fx.gather(at)
-				sounds.play_at("gather", at, 0.82, -5.0)
 			elif e.word in [Words.Id.KINDLE, Words.Id.FREEZE, Words.Id.CHARGE]:
 				var state: SpellBody.State = {Words.Id.KINDLE: SpellBody.State.FIRE, Words.Id.FREEZE: SpellBody.State.ICE, Words.Id.CHARGE: SpellBody.State.BOLT}[e.word]
 				fx.change(at, state)
-				sounds.play_at({Words.Id.KINDLE: "kindle", Words.Id.FREEZE: "freeze", Words.Id.CHARGE: "charge"}[e.word], at, 0.85, -3.0)
 				lights.burst(at, Fx.GLOW[state], 3.5, 8.0, 0.3)
 			else:
 				fx.snap(at, Words.COLORS[e.word])
-				sounds.play_at("shell" if e.word == Words.Id.SHELL else "rune", at, 0.8, -8.0)
 		"release":
 			_show_release(foe, Vector3.ZERO)
 			rival_view.let_go()
-			sounds.play_at("throw", at, randf_range(0.8, 0.9), -1.0)
 		"overheat":
 			rival_view.words.clear()
 			rival_view.mage.recoil()
-			sounds.play_at("crack", at, 0.8, 0.0)
 
 
 func _tell(name: String, cast: int) -> void:
@@ -944,37 +933,26 @@ func _show_change(name: String, at: Vector3) -> void:
 		if at.distance_to(me.hand_pos()) < 0.6:     # beside the mage, clear of the words
 			spot = rig.camera.unproject_position(me.pos + Vector3(0, 1.1, 0)) + Vector2(-190.0 - 90.0 * rig.low, 10.0)
 		hud.react(name, spot)
-	var in_hand := at.distance_to(me.hand_pos()) < 0.3
-	var soft := -8.0 if in_hand else -2.0
 	match name:
 		"Ignites", "Fire spreads", "Dries and burns":
 			fx.change(at, SpellBody.State.FIRE)
-			sounds.play_at("kindle", at, randf_range(1.0, 1.2), soft - 3.0)
 		"Goes out", "Burns out", "Puts out":
 			fx.fizzle(at, 0.7)
-			sounds.play_at("fizzle", at, 0.9, soft - 3.0)
 		"Melts", "Rains", "Thaws":
 			fx.snap(at, Fx.GLOW[SpellBody.State.WATER], 0.9)
-			sounds.play_at("splash", at, 1.45, soft - 8.0)
 		"Boils", "Boils off", "Dries":
 			fx.change(at, SpellBody.State.STEAM)
-			sounds.play_at("burst_steam", at, 1.7, soft - 9.0)
 		"Freezes", "Freezes solid":
 			fx.change(at, SpellBody.State.ICE)
-			sounds.play_at("freeze", at, 0.9, soft - 3.0)
 		"Spark":
 			fx.change(at, SpellBody.State.BOLT)
-			sounds.play_at("zap", at, 1.3, soft - 3.0)
 			lights.burst(at, Fx.GLOW[SpellBody.State.BOLT], 4.0, 8.0, 0.2)
 		"Breaks inside", "Caves in":
 			fx.snap(at, Color(0.9, 0.97, 1.0), 1.0)
-			sounds.play_at("crack", at, 1.3 if name == "Breaks inside" else 0.7, soft - 4.0)
 		"Shatters", "Splinters":
 			fx.shards(at)
-			sounds.play_at("burst_ice", at, randf_range(1.2, 1.5), -4.0)
 		"Clash":
 			fx.snap(at, Color(1.0, 0.95, 0.8), 2.0)
-			sounds.play_at("crack", at, 0.75, 0.0)
 			rig.shake(0.35)
 
 
@@ -986,17 +964,12 @@ func _show_word(word: Words.Id, share := 1.0) -> void:
 	var held := me.hand.size()
 	match word:
 		Words.Id.GATHER:
-			if share < 0.75:
-				hud.react("Thin air" if share > 0.0 else "No mana here", get_viewport().get_visible_rect().size * Vector2(0.5, 0.62))
 			if share == 0.0:
-				sounds.play("fizzle", 1.3, -4.0)
 				return
 			fx.gather(center)
-			sounds.play("gather", 0.94 + 0.05 * mini(held, 10), -3.0)
 			lights.burst(center, Fx.GLOW[0], 1.6, 5.0, 0.25)
 		Words.Id.CHILL:
 			fx.chill(center)
-			sounds.play("chill", 1.0, -4.0)
 			mage.frost = 1.0
 			lights.burst(center, Color(0.4, 1.0, 1.0), 2.4, 6.0, 0.24)
 		Words.Id.KINDLE, Words.Id.FREEZE, Words.Id.CHARGE:
@@ -1005,33 +978,24 @@ func _show_word(word: Words.Id, share := 1.0) -> void:
 				if not b.is_shell and b.state != SpellBody.State.RAW:
 					state = b.state
 			fx.change(center, state)
-			sounds.play({Words.Id.KINDLE: "kindle", Words.Id.FREEZE: "freeze", Words.Id.CHARGE: "charge"}[word], randf_range(0.96, 1.05), -3.0)
 			lights.burst(center, Fx.GLOW[state], 4.5, 9.0, 0.35)
 			rig.shake(0.35)
 		Words.Id.SHELL:
 			fx.snap(center, hue)
-			var depth := me.hand[-1].shell_depth() if not me.hand.is_empty() else 1
-			sounds.play("shell", 0.88 + 0.12 * mini(depth, 8), -7.0)
 			lights.burst(center, Color(0.65, 0.9, 1.0), 1.4, 4.5, 0.16)
 		Words.Id.PUSH:
-			sounds.play("push", 1.0, -3.0)
 			rig.kick(Vector3(0, 0, 0.55))
 		Words.Id.PULL:
 			fx.snap(center, hue, 1.3)
-			sounds.play("push", 0.72, -5.0)
 			rig.kick(Vector3(0, 0, -0.45))
 		Words.Id.SPLIT:
 			fx.snap(center, hue, 1.4)
-			sounds.play("split", 0.9 + 0.03 * mini(held, 12), -7.0)
 		Words.Id.SPIN:
 			fx.snap(center, hue, 1.3)
-			sounds.play("whoosh", 1.0, -4.0)
 		Words.Id.ROOT:
 			fx.snap(center, hue, 1.3)
-			sounds.play("brace", 0.9, -5.0)
 		_:
 			fx.snap(center, hue)
-			sounds.play("rune", 1.0, -6.0)
 			lights.burst(center, hue, 1.2, 4.0, 0.18)
 
 
@@ -1053,7 +1017,6 @@ func _show_release(c: Caster, shift: Vector3) -> void:
 	if mana > 9.0:
 		_push_air(c.hand_pos() + shift + c.aim, 0.25 + mana * 0.012)
 		rig.shake(clampf(mana * 0.014, 0.1, 0.5))
-		sounds.play_at("boom_small", c.pos, 0.6, clampf(-12.0 + mana * 0.3, -12.0, -3.0))
 
 
 ## Bends the picture in a ring round a place in the hall.
@@ -1071,7 +1034,6 @@ func _show_blast(e: Dictionary) -> void:
 	var state: SpellBody.State = e.state
 	if state == SpellBody.State.RAW:
 		fx.snap(at, Fx.GLOW[0], 1.0)
-		sounds.play_at("fizzle", at, 1.4, -8.0)
 		return
 	fx.blast(at, power, e.radius, state)
 	if power > 2.5 and (state == SpellBody.State.FIRE or state == SpellBody.State.PLASMA) and absf(at.x) > 5.0:
@@ -1079,7 +1041,8 @@ func _show_blast(e: Dictionary) -> void:
 	var far := at.distance_to(rig.camera.global_position)
 	var glare := 0.5 if far < 7.0 else 0.78
 	var root := sqrt(power)
-	lights.burst(at + Vector3(0, 0.3, 0.3), Fx.GLOW[state].lerp(Color(1.0, 0.7, 0.4), 0.35 if state == SpellBody.State.FIRE else 0.0), (5.0 + 2.4 * root) * glare, 8.0 + 2.4 * root, 0.55 + 0.05 * minf(power, 12.0))
+	var great := 1.0 + 0.4 * smoothstep(Fx.GREAT * 0.7, Fx.GREAT * 1.15, power) if state == SpellBody.State.FIRE or state == SpellBody.State.PLASMA else 1.0
+	lights.burst(at + Vector3(0, 0.3, 0.3), Fx.GLOW[state].lerp(Color(1.0, 0.7, 0.4), 0.35 if state == SpellBody.State.FIRE else 0.0), (5.0 + 2.4 * root) * glare * great * (0.7 if state == SpellBody.State.BOLT or state == SpellBody.State.ICE else 1.0), (8.0 + 2.4 * root) * great, (0.55 + 0.05 * minf(power, 12.0)) * great)
 	var near := clampf(1.0 - far / 26.0, 0.15, 1.0)
 	rig.shake(near * (0.42 + 0.16 * root))
 	var push := (rig.camera.global_position - at).normalized()
@@ -1087,24 +1050,11 @@ func _show_blast(e: Dictionary) -> void:
 	_wind = Vector4(at.x, at.y, at.z, minf(0.35 + 0.13 * power, 2.2))
 	if power > 2.0:
 		_push_air(at, (0.2 + 0.09 * power) * clampf(1.4 - far / 22.0, 0.25, 1.0))
-	if power > 6.0:                              # dust comes down from the vault
-		for i in fx._n(16):
-			fx.puff(at + Vector3(randf_range(-6, 6), randf_range(7.0, 9.5), randf_range(-6, 6)), Vector3(0, -1.0, 0), randf_range(0.4, 1.0), 1.8, Fx.Look.STEAM, -2.0, 0.6, Vector2(0.5, 1.3), Color(0.5, 0.45, 0.6, 0.35))
-	match state:
-		SpellBody.State.ICE:
-			sounds.play_at("burst_ice", at, randf_range(0.92, 1.1), minf(-5.0 + power * 0.6, 2.0))
-		SpellBody.State.STEAM:
-			sounds.play_at("burst_steam", at, randf_range(0.92, 1.06), minf(-3.0 + power * 0.6, 3.0))
-		SpellBody.State.WATER:
-			sounds.play_at("splash", at, randf_range(0.85, 1.05), minf(-3.0 + power * 0.5, 2.0))
-		SpellBody.State.PLASMA:
-			sounds.play_at("burst_plasma", at, randf_range(0.92, 1.06), minf(-2.0 + power * 0.7, 3.0))
-		_:
-			sounds.play_at("boom_big" if power > 3.0 else "boom_small", at, randf_range(0.94, 1.06) * (1.1 if power < 1.2 else 1.0), minf(-3.0 + power * 0.8, 4.0))
 	var soft := state == SpellBody.State.WATER or state == SpellBody.State.STEAM
-	if settings.on("flashes") and not soft and power > 7.0 and sim.time() - _last_flash > 1.5:
+	if settings.on("flashes") and not soft and power > 7.0 and far < 17.0 and sim.time() - _last_flash > 1.5:
 		_last_flash = sim.time()
-		_impact_left = 2
+		_impact_left = 1
+		impact.material.set_shader_parameter("bright", Fx.GLOW[state].lerp(Color(1.0, 0.95, 0.85), 0.55))
 		impact.material.set_shader_parameter("focus", rig.camera.unproject_position(at) / get_viewport().get_visible_rect().size)
 	if e.burned.has(1):
 		rival_view.mage.recoil()
@@ -1119,14 +1069,11 @@ func _show_arc(e: Dictionary) -> void:
 	if e.get("first", false):
 		fx.thunder(e.from, e.power, e.to)
 		if e.power > 1.6:
-			sounds.play_at("boom_big", e.to, randf_range(0.42, 0.55), minf(-8.0 + e.power, 2.0))
 			_push_air(e.to, 0.2 + e.power * 0.06)
 			_wind = Vector4(e.to.x, e.to.y, e.to.z, minf(0.4 + 0.15 * e.power, 2.0))
 	if e.has("quiet"):                          # between two charged things, again and again
-		sounds.play_at("zap", e.to, randf_range(1.3, 1.6), -16.0)
 		return
 	lights.burst(e.to, Fx.GLOW[SpellBody.State.BOLT], 4.0 + 1.2 * sqrt(e.power), 11.0, 0.26)
-	sounds.play_at("zap", e.to, randf_range(0.85, 1.2), minf(-6.0 + e.power * 0.8, 1.0))
 	rig.shake(minf(0.12 + e.power * 0.08, 0.38))
 
 
@@ -1143,11 +1090,8 @@ func _show_hurt(e: Dictionary) -> void:
 		rival_view.hit(e.power, e.from, e.state, e.slow)
 		if not e.slow:
 			hud.hit_mark = 1.0
-			sounds.play_at("clank", t.pos + Vector3.UP * 1.4, randf_range(0.6, 0.7), -5.0)
 	else:
 		dummies[e.target].hit(e.power, e.from, e.state, e.slow)
-		if not e.slow and e.power > 0.15:
-			sounds.play_at("clank", t.pos + Vector3.UP * 1.6, randf_range(0.85, 1.2), -4.0)
 	var r: CastRecord = records.get(e.cast_id)
 	if r != null and e.power > 0.0:
 		r.hits[e.target] = true
@@ -1161,7 +1105,6 @@ func _show_my_hurt(e: Dictionary) -> void:
 	hud.hurt_from(e.from)
 	rig.shake(minf(0.35 + e.power * 0.05, 0.9))
 	mage.recoil()
-	sounds.play("clank", randf_range(0.5, 0.6), -4.0)
 
 
 func _note(cast: int, what: String) -> void:
@@ -1212,7 +1155,17 @@ func _finish_casts() -> void:
 		elif r.shown_power < 0.0 and (waited or not quiet.has(id)) and sim.time() - r.released > 0.6 and id >= _last_shown:
 			r.shown_power = r.power
 			_last_shown = id
-			hud.show_note(r.title, "It waits." if r.power == 0.0 else r.detail())
+			hud.show_note(r.title, _what_it_does(id) if r.power == 0.0 else r.detail())
+
+
+## For a spell that has hit nobody yet and is still there.
+func _what_it_does(id: int) -> String:
+	var mine := sim.world.filter(func(b: SpellBody) -> bool: return b.cast_id == id)
+	if mine.any(func(b: SpellBody) -> bool: return b.roams()):
+		return "It goes looking for somebody."
+	if mine.any(func(b: SpellBody) -> bool: return b.bound()):
+		return "It stays with you."
+	return "It waits." if mine.any(func(b: SpellBody) -> bool: return b.planted) else "It is still on its way."
 
 
 # --- pictures --------------------------------------------------------------
@@ -1221,8 +1174,6 @@ func _paint(delta: float) -> void:
 	var ahead := clampf(now() - clock._skipped - sim.time(), 0.0, SpellSim.DT)
 	var n := me.hand.size()
 	var burning := 0
-	for b in sim.world:
-		fx.storm.feel(b.main_state(), minf(b.total_mana(), 14.0) * (0.35 if b.is_shell else (1.5 if b.is_field() else 0.8)))
 	var lists: Array = [me.hand, sim.world]
 	if foe != null:
 		lists.append(foe.hand)
@@ -1251,8 +1202,6 @@ func _paint(delta: float) -> void:
 			if c == me and rig.first_person and rig.low > 0.5:      # before your eyes, not your chest
 				at = rig.camera.global_position + c.aim * Shield.AWAY - Vector3(0, 0.06, 0)
 			painter.paint_shield(c.index, c.shield, at, c.aim, delta)
-	var howl := 0.0
-	var where := Vector3.ZERO
 	for b in sim.world:
 		var still := b.planted or b.bound()
 		if b.streams:                                # out of the hands, where you see them
@@ -1260,20 +1209,11 @@ func _paint(delta: float) -> void:
 			continue
 		var pace := b.tempo * b.here * (SpellSim.WHIRL_SPEED if b.is_whirl() else (SpellSim.CLOUD_SPEED if b.is_cloud() else 1.0))
 		painter.paint(b, b.pos if still else b.pos + b.vel * pace * ahead, Vector3.ZERO, false, delta)
-		if b.is_whirl() and b.mana + 1.0 > howl:
-			howl = b.mana + 1.0
-			where = b.pos
 	for d in dummies:
 		if duel == null and d.target.frozen > 0.0:
 			painter.freeze(d.position, minf(d.target.frozen * 2.0, 1.0), d.target.index)
 	_mark_walk(delta)
 	painter.finish()
-	fx.storm.update(delta)
-	var gale := fx.storm.amount.y * 3.0 + fx.storm.amount.w * 1.5
-	if gale > howl:                              # snow through the whole hall
-		howl = gale
-		where = rig.camera.global_position + Vector3(0, 2, -3)
-	sounds.wind(where, howl, delta)
 	for d in dummies:
 		if duel == null and d.burning > 0.0:
 			lights.ask(d, d.position + Vector3(0, 1.4, 0.5), Fx.GLOW[1], minf(d.burning, 1.0) * 1.7, 4.8)
@@ -1290,13 +1230,9 @@ func _paint_hands(c: Caster, shift: Vector3, delta: float) -> void:
 			most = b.total_mana()
 			state = here
 	fx.draw_in(c.index, c.hand_pos() + shift, state, mana, delta)
-	if state != SpellBody.State.RAW:
-		fx.storm.feel(state, minf(mana, 24.0) * 0.35)
-	if c == me or mana > 0.0:
-		fx.storm.held = maxf(0.0 if c == me else fx.storm.held, clampf((mana - 6.0) / 26.0, 0.0, 1.0))
-	if (state == SpellBody.State.BOLT or state == SpellBody.State.STORM) and randf() < delta * (2.0 + mana * 0.5):
+	if (state == SpellBody.State.BOLT or state == SpellBody.State.STORM) and randf() < delta * (0.8 + mana * 0.16):
 		var a := randf() * TAU                     # charge looks for a way down
-		fx.fork(c.hand_pos() + shift, c.pos + Vector3(cos(a) * randf_range(0.7, 1.8), 0.03, sin(a) * randf_range(0.7, 1.8)), 0.022 + 0.0012 * mana, 0.3, 0.14)
+		fx.fork(c.hand_pos() + shift, c.pos + Vector3(cos(a) * randf_range(0.7, 1.8), 0.03, sin(a) * randf_range(0.7, 1.8)), 0.014 + 0.0008 * mana, 0.3, 0.16)
 	var turn := Basis(Vector3.UP, c.yaw)
 	var done := c.hand.filter(func(b: SpellBody) -> bool: return b.done)
 	var newest := c.hand.filter(func(b: SpellBody) -> bool: return not b.done)
@@ -1344,18 +1280,8 @@ func _mark_walk(delta: float) -> void:
 
 
 func _update_hold(delta: float) -> void:
-	var mana := 0.0
-	var fire := false
-	for b in me.hand:
-		mana += b.total_mana()
-		fire = fire or b.mana_in(SpellBody.State.FIRE) + b.mana_in(SpellBody.State.PLASMA) > 0.0
 	mage.heat = me.heat_ratio()
 	mage.holding = not me.hand.is_empty()
-	sounds.hold(me.heat_ratio(), mana, fire, delta)
-	if _chill_ends > 0.0 and sim.time() >= _chill_ends:
-		_chill_ends = -1.0
-		if not me.hand.is_empty():
-			sounds.play("chill_done", 1.0, -10.0)
 
 
 func _update_screen(delta: float) -> void:
@@ -1369,8 +1295,11 @@ func _update_screen(delta: float) -> void:
 		var close := 9.0 / maxf(rig.camera.global_position.distance_to(_ring_at), 2.0)
 		ripple.material.set_shader_parameter("ring", Vector4(spot.x, spot.y, (1.0 - pow(1.0 - minf(_ring, 1.0), 2.0)) * 0.62 * close, _ring_hard * pow(maxf(1.0 - _ring, 0.0), 1.5)))
 		ripple.material.set_shader_parameter("shape", screen.x / screen.y)
-	impact.visible = _impact_left > 0
-	_impact_left = maxi(_impact_left - 1, 0)
+	# One picture of ink at the moment everything has drawn in, as long on a fast screen as on a slow one.
+	var since := sim.time() - _last_flash
+	impact.visible = _impact_left > 0 and since >= Fx.PULL * 0.5 and since < Fx.PULL * 0.5 + 0.034
+	if since >= Fx.PULL * 0.5 + 0.034:
+		_impact_left = 0
 
 	hud.dashes = player.dashes
 	RenderingServer.global_shader_parameter_set("open_view", Vector4(rig.follow.x, rig.columns_down, rig.follow.z, rig.open))
@@ -1380,7 +1309,7 @@ func _update_screen(delta: float) -> void:
 	hud.arrow = player.arrow()
 	hud.arrow_long = player.arrow_pixels()
 	hud.drawing = player.drawing
-	motes.update(sim.air, delta)
+	air_glow.update(sim.air, delta)
 	_update_edges(delta)
 	hud.aiming_high = player.aiming and not rig.want_low
 	_preview_setting()
@@ -1411,11 +1340,19 @@ func _update_edges(delta: float) -> void:
 	var m: ShaderMaterial = edges.material
 	var low := 0.0 if b.most_health == 0.0 else smoothstep(0.35, 0.0, b.health / Duel.HEALTH) * (0.22 + 0.10 * sin(sim.time() * 5.0))
 	m.set_shader_parameter("hurt", maxf(_hurt, low))
-	m.set_shader_parameter("burn", clampf(b.burning, 0.0, 1.0))
-	m.set_shader_parameter("frost", clampf(b.frozen, 0.0, 1.0))
-	m.set_shader_parameter("wet", clampf(b.wet, 0.0, 1.0))
+	m.set_shader_parameter("burn", _edge("burn", clampf(b.burning, 0.0, 1.0), delta))
+	m.set_shader_parameter("frost", _edge("frost", clampf(b.frozen, 0.0, 1.0), delta))
+	m.set_shader_parameter("wet", _edge("wet", clampf(b.wet, 0.0, 1.0), delta))
 	_fallen = move_toward(_fallen, 1.0 if b.beaten() else 0.0, delta * 2.0)
 	m.set_shader_parameter("fall", _fallen)
+
+
+## How strongly the edge shows something: clearly when it starts, then only a hint.
+func _edge(key: String, much: float, delta: float) -> float:
+	var shock: float = edges.get_meta(key, 0.0)
+	shock = move_toward(shock, 0.0, delta * 1.3) if much > 0.02 else 1.0      # ready for the next time
+	edges.set_meta(key, shock)
+	return much * (0.35 + 0.65 * shock)
 
 
 func _stats_text() -> String:

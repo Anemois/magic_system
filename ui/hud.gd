@@ -383,18 +383,6 @@ func _draw_health() -> void:
 			draw_polyline(d + PackedVector2Array([d[0]]), Color("ffc766"), 2.5, true)
 			if duel.wins[i] > n:
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(7, 0), at + Vector2(0, 8), at + Vector2(-7, 0)]), Color("ffc766"))
-	_draw_air()
-
-
-## How much there is to gather where you stand.
-func _draw_air() -> void:
-	var share := sim.air.offer(sim.casters[0].pos, SpellSim.GATHER_MANA) / SpellSim.GATHER_MANA
-	var at := Vector2(size.x / 2.0 - 120.0, size.y - 74.0)
-	draw_rect(Rect2(at - Vector2(3, 3), Vector2(246, 16)), Color(INK, 0.8))
-	for i in 12:
-		var on := share > (i + 0.5) / 12.0
-		draw_rect(Rect2(at + Vector2(i * 20.0, 0), Vector2(18, 10)), Color("6fb4ff") if on else Color(0.35, 0.33, 0.5, 0.5))
-	_label(_text, at + Vector2(120, -10), "Mana here" if share > 0.75 else "Thin air: move" if share > 0.0 else "No mana here", 23, Color(PAPER, 0.9) if share > 0.75 else Color("ffb24a"), 0)
 
 
 ## What the other mage is saying, above their head.
@@ -434,10 +422,12 @@ func _draw_incoming() -> void:
 		if d > 11.0 or (from - b.pos).dot(b.vel) <= 0.0 or camera.is_position_behind(b.pos):
 			continue
 		var at := camera.unproject_position(b.pos)
+		if not Rect2(Vector2.ZERO, size).grow(400.0).has_point(at):      # right beside your head it would be miles away
+			continue
 		var force := Shield.force_of(b)
 		var hue := Color("ffd24a") if me.hand.is_empty() else Color(PAPER, 0.35)
 		if me.shield != null:
-			hue = Color("6fd8ff") if me.shield.health >= force else RED
+			hue = Color("6fd8ff") if me.shield.health_in(maxf(d, 0.0) / maxf(b.vel.length(), 1.0)) >= force else RED
 		var r := 40.0 + maxf(d, 0.0) * 28.0
 		var a := (1.0 - smoothstep(8.0, 11.0, d)) * hue.a
 		draw_arc(at, 40.0, 0.0, TAU, 40, Color(INK, 0.5 * a), 6.0, true)

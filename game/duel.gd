@@ -69,6 +69,7 @@ func update(sim: SpellSim) -> String:
 					wins[last_winner] += 1
 				phase = Phase.PAUSE
 				until = now + PAUSE
+				_stop(sim)
 				return "round"
 		Phase.PAUSE:
 			if now >= until:
@@ -76,7 +77,21 @@ func update(sim: SpellSim) -> String:
 					phase = Phase.OVER
 					return "over"
 				return "next"
+		Phase.OVER:                              # there is no going back into the hall
+			return "over"
 	return ""
+
+
+## The round is decided: hands are empty, and what still flies cannot change it.
+func _stop(sim: SpellSim) -> void:
+	for c in sim.casters:
+		for b in c.hand:
+			sim.air.give(c.pos, b.total_mana())
+		c.hand.clear()
+		c.shield = null
+		c.drop = false
+		if not c.body.beaten():
+			c.body.most_health = 0.0
 
 
 func fighting() -> bool:

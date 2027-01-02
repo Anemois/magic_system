@@ -5,7 +5,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 // of it is left, z state, w seed (blinks and sways).
 
 #include "toon_light.gdshaderinc"
-#include "state_colors.gdshaderinc"
+#include "magic.gdshaderinc"
 
 varying vec3 obj;
 varying flat int state;
@@ -36,18 +36,18 @@ void fragment() {
 	if (torn > 0.0) {
 		discard;
 	}
-	float heat = facing * 0.75 + (flow - 0.5) * 0.6 + obj.y * 0.18;
-	vec3 c = mix(DARK_C[state] * 1.15, LIGHT_C[state] * 0.85, smoothstep(0.42, 0.45, heat));
-	c = mix(c, LIGHT_C[state] + vec3(0.5), smoothstep(0.86, 0.90, heat));
+	float heat = facing * 0.72 + (flow - 0.5) * 1.0 + obj.y * 0.26 - 0.06;
+	vec3 c = mix(BODY[state], BRIGHT[state] * 0.9, smoothstep(0.42, 0.45, heat));
+	c = mix(c, HEART[state], smoothstep(0.86, 0.90, heat));
 	// A dark face with two eyes
 	vec2 f = vec2(obj.x / 0.46, (obj.y - 0.22) / 0.40);
 	if (obj.z < 0.0 && dot(f, f) < 1.0) {
-		c = DARK_C[state] * 0.10 + vec3(0.012, 0.006, 0.02);
+		c = DEEP[state] * 0.15 + vec3(0.012, 0.006, 0.02);
 		float blink = step(0.05, fract(TIME * 0.23 + seed * 0.37));
 		vec2 e = vec2(abs(obj.x) - 0.17, obj.y - 0.24 - (0.10 - abs(obj.x) * 0.55) * anger * -1.0);
 		float open = mix(0.13, 0.085, anger) * blink + 0.012;
 		if (length(e / vec2(0.075, open)) < 1.0) {
-			c = LIGHT_C[state] * 1.3 + vec3(1.1);
+			c = HEART[state];
 		}
 	}
 	ALBEDO = c * mix(0.6, 1.0, left_over);

@@ -41,6 +41,7 @@ var title := "Nothing"
 var hits := {}
 var power := 0.0
 var overheated := false
+var broken_by := 0                         # see Caster: below zero it was not a word
 var shocked := false
 var burned := false
 var notes := {}
@@ -81,13 +82,17 @@ func gaps() -> Array[float]:
 
 func headline() -> String:
 	if overheated:
-		return "Cracked" if shocked else "Too hot"
+		return "Cracked" if shocked else ("Shaken loose" if broken_by == Caster.BY_HIT else "Too hot")
 	if notes.has("held_too_long") and hits.is_empty():
 		return "Held too long"
 	return title
 
 
 func detail() -> String:
+	if overheated and broken_by == Caster.BY_HIT:
+		return "A hit burst it in your hands. The more you hold, the more it shakes."
+	if overheated and broken_by == Caster.BY_DASH:
+		return "You dashed with hot hands. A dash is a word's worth of heat, more with full hands."
 	if overheated:
 		var last: Dictionary = words[-1]
 		var gap := 0.0

@@ -195,3 +195,28 @@ func _rival() -> void:
 		stayed = stayed and is_finite(p.x) and absf(p.x) <= HallPlan.SHELF_FACE and absf(p.z) <= HallPlan.HALF_LONG
 		sim.events.clear()
 	check("it stays inside the hall", stayed)
+
+	# It does not cut off its own beam, and keeps it on you
+	sim = Duels.room()
+	for t in sim.targets:
+		t.heal(1000.0)
+	sim.casters[0].pos = Vector3(2.0, 0, 3.0)
+	sim.casters[1].pos = Vector3(2.0, 0, -4.0)
+	r = Rival.new(sim, sim.casters[1], sim.casters[0], 2, 1, func() -> int: return 7)
+	r.awake = true
+	r.ready_for_round()
+	r.plan = "GGKJPP"
+	var poured := 0.0
+	var harm := 0.0
+	for i in 60 * 6:
+		sim.casters[0].pos.x = 2.0 + 2.0 * sin(i / 60.0 * 2.0)
+		r.update(1.0 / 60.0)
+		sim.step()
+		sim.step()
+		if sim.world.any(func(b: SpellBody) -> bool: return b.streams):
+			poured += 1.0 / 60.0
+			harm = 1000.0 - sim.targets[0].health
+		elif poured > 0.0:
+			break
+	check("its beam runs until it is used up", poured > 1.0, "%.2f s" % poured)
+	check("and stays on somebody who walks", harm > 2.5, "%.1f harm" % harm)

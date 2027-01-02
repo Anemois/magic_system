@@ -4,6 +4,7 @@ render_mode cull_back;
 
 #include "toon_light.gdshaderinc"
 #include "scars.gdshaderinc"
+#include "air_glow.gdshaderinc"
 
 uniform vec3 sky_tint : source_color = vec3(0.42, 0.44, 0.74);
 uniform vec3 ground_tint : source_color = vec3(0.16, 0.08, 0.26);
@@ -43,12 +44,12 @@ void vertex() {
 void fragment() {
 	vec3 world_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec3 c = mix(COLOR.rgb, dye.rgb * (0.25 + 1.6 * dot(COLOR.rgb, vec3(0.3, 0.5, 0.2))), dye.a * (1.0 - COLOR.a));
-	vec3 glow = vec3(0.0);
+	vec3 glow = c * 2.2 * air_from_below(world_pos, world_n);
 	if (world_pos.y < 4.5) {                 // what lies on the floor climbs up from there
 		vec3 scar = scars_at(world_pos.xz + world_n.xz * 0.35);
 		if (scar.x + scar.y + scar.z > 0.02) {
 			vec2 q = vec2(abs(world_n.x) > abs(world_n.z) ? world_pos.z : world_pos.x, world_pos.y);
-			glow = scarred(c, max(scar - world_pos.y * vec3(0.55, 0.26, 0.24), 0.0), q, 1.0);
+			glow += scarred(c, max(scar - world_pos.y * vec3(0.55, 0.26, 0.24), 0.0), q, 1.0);
 		}
 	}
 	ALBEDO = c;

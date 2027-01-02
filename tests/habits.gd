@@ -12,6 +12,7 @@ const HABITS: Array[Dictionary] = [
 	{name = "the same, dashing out of everything", spell = "GGGGGGZZJPP", dash = true},
 	{name = "a fire spirit sent away", spell = "GGKSJVP"},
 	{name = "three shocks in one shell", spell = "GGZSSP"},
+	{name = "a fire tornado, over and over", spell = "GGKOP"},
 ]
 
 

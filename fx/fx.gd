@@ -1,71 +1,65 @@
 class_name Fx
 extends Node3D
-## Every effect in the game. Single particles live in three shared systems, so a
-## screen full of spells costs the same number of draw calls as one spell. Showers of
-## sparks, ice, flames and lightning are whole meshes that move by themselves on the
-## graphics card: one draw call each, and nothing to do for the processor.
+## Every effect that happens and is over. Each one is a whole mesh that moves by itself on
+## the graphics card, so it costs one draw call and the processor does nothing. There is
+## a fixed number of each; the one that has shown longest makes room for a new one.
+## What magic looks like while it exists is in spell_painter.gd.
 
-enum Look { FLAME, SMOKE, FROST, STEAM, MANA, VIOLET, WATER, PLASMA, CLOUD }
+enum Look { FLAME, WISP }
 
-const LOOK_OF: Array[Look] = [Look.MANA, Look.FLAME, Look.FROST, Look.VIOLET, Look.STEAM, Look.WATER, Look.PLASMA, Look.CLOUD]   # by SpellBody.State
-const GLOW: Array[Color] = [Color(0.25, 0.55, 1.0), Color(1.0, 0.50, 0.17), Color(0.45, 0.92, 1.0), Color(0.70, 0.45, 1.0), Color(0.75, 0.80, 0.95), Color(0.22, 0.62, 1.0), Color(1.0, 0.36, 0.72), Color(0.56, 0.50, 1.0)]
-const SPARK: Array[Color] = [Color(0.9, 2.0, 3.4), Color(5.0, 3.0, 1.0), Color(1.3, 2.7, 2.8), Color(3.2, 2.2, 5.0), Color(1.6, 1.7, 2.0), Color(0.7, 1.7, 2.8), Color(5.0, 1.9, 3.8), Color(2.6, 2.2, 5.0)]
+const GLOW: Array[Color] = [Color(0.22, 0.50, 1.0), Color(1.0, 0.46, 0.13), Color(0.36, 0.80, 1.0), Color(0.62, 0.38, 1.0), Color(0.75, 0.80, 0.95), Color(0.20, 0.60, 1.0), Color(1.0, 0.33, 0.70), Color(0.50, 0.42, 1.0)]
 
-const PUFFS := 1400
-const STREAKS := 1300
-const DEBRIS := 260
+const PUFFS := 300
+const DEBRIS := 150
 const FULL_BLASTS := 3.0                    # after this many at once, blasts get simpler
+const PULL := 0.045                         # seconds in which an explosion draws in first, as in the shaders
+const STANDS := 0.34                        # how long the crystals of an ice blast stand, as in shards.gdshader
+const GREAT := 8.0                          # from this power on, a fire blast is a great one
 
 const F := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_ROTATION_SCALE | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR
 
 static var density := 1.0
 
 var _puffs: GPUParticles3D
-var _streaks: GPUParticles3D
 var _debris: GPUParticles3D
 var _shapes := {}                           # name -> {nodes, left, seconds, all}
 var _soon: Array[Array] = []                # [seconds left, what to do]
 var _streams: Array[MeshInstance3D] = []    # mana flowing into each mage's hands
-var _stones := 0.0
 var scars := FloorMemory.new()              # what the floor remembers
-var storm := Storm.new()                    # and what the air does
 var lights: LightDirector
 var _busy := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	var quad := QuadMesh.new()
-	_puffs = _system("Puffs", PUFFS, quad, "puff", {})
-	_streaks = _system("Streaks", STREAKS, _diamond(), "streak", {along_speed = true})
-	var box := BoxMesh.new()
-	_debris = _system("Debris", DEBRIS, box, "debris", {tumble = true})
-
-	var star := QuadMesh.new()
-	star.size = Vector2(3.6, 3.6)
-	_shape("star", star, "star", 8, 0.16)
-	var ring := PlaneMesh.new()
-	ring.size = Vector2(6.4, 6.4)
-	_shape("ring", ring, "shockwave", 8, 0.6)
-	_shape("fork", _forks(), "fork", 28, 0.34)
-	_shape("spray", _sparks(180), "spray", 18, 1.5)
-	_shape("shards", _splinters(46), "shards", 6, 3.4)
-	_shape("spikes", _spikes(20), "spikes", 16, 5.0)
-	_shape("plume", _open_tube(36, 12), "plume", 14, 0.8)
-	var thread := _sparks(120)
+	_puffs = _system("Puffs", PUFFS, QuadMesh.new(), "puff", {})
+	_debris = _system("Debris", DEBRIS, BoxMesh.new(), "debris", {tumble = true})
+	var square := QuadMesh.new()
+	square.size = Vector2(2, 2)
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(2, 2)
+	_shape("flash", square, "flash", 8, 0.3)
+	_shape("ring", flat, "shockwave", 8, 0.5)
+	_shape("burst", _ball_twice(40, 24), "burst", 7, 0.6)
+	_shape("nova", _nova(18), "nova", 5, 0.42)
+	_shape("fork", _forks(), "fork", 26, 0.34)
+	_shape("spray", sparks(150), "spray", 26, 1.2)
+	_shape("shards", _needles(54), "shards", 6, 2.6)
+	_shape("spikes", _spikes(20), "spikes", 14, 3.0)
+	_shape("plume", _open_tube(36, 12), "plume", 6, 0.6)
 	var flow := ShaderMaterial.new()
 	flow.shader = load("res://shaders/stream.gdshader")
+	var thread := strips(12, 12)
 	for i in 2:
 		var n := MeshInstance3D.new()
 		n.mesh = thread
 		n.material_override = flow
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.custom_aabb = AABB(Vector3(-5, -4, -5), Vector3(10, 8, 10))
+		n.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
 		n.visible = false
 		add_child(n)
 		_streams.append(n)
 	add_child(scars)
-	add_child(storm)
 
 
 func _system(title: String, amount: int, mesh: Mesh, shader: String, settings: Dictionary) -> GPUParticles3D:
@@ -102,7 +96,7 @@ func _shape(key: String, mesh: Mesh, shader: String, count: int, seconds: float)
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.visible = false
-		if key in ["fork", "spray", "shards", "plume"]:
+		if key != "ring" and key != "spikes":        # these move where the engine cannot see it
 			n.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 40, 80))
 		add_child(n)
 		nodes.append(n)
@@ -122,6 +116,7 @@ func _show(key: String, seconds := 0.0) -> MeshInstance3D:
 	var n: MeshInstance3D = s.nodes[pick]
 	n.visible = true
 	n.set_instance_shader_parameter("seed", _rng.randf() * 50.0)
+	n.set_instance_shader_parameter("seconds", s.left[pick])
 	n.set_instance_shader_parameter("progress", 0.0)
 	return n
 
@@ -149,7 +144,7 @@ func _process(delta: float) -> void:
 
 ## Does something a moment from now.
 func later(seconds: float, what: Callable) -> void:
-	if _soon.size() < 60:
+	if _soon.size() < 80:
 		_soon.append([seconds, what])
 
 
@@ -158,10 +153,6 @@ func later(seconds: float, what: Callable) -> void:
 func puff(at: Vector3, speed: Vector3, size: float, life: float, look: Look, rise := 0.0, drag := 0.0, grow := Vector2(0.7, 1.0), tint := Color.WHITE) -> void:
 	var angle := _rng.randf_range(-0.7, 0.7) if look == Look.FLAME else _rng.randf() * TAU
 	_puffs.emit_particle(Transform3D(Vector3(size, life, look), Vector3(rise, drag, angle), Vector3(grow.x, grow.y, 0.0), at), speed, tint, Color.BLACK, F)
-
-
-func streak(at: Vector3, speed: Vector3, size: float, life: float, color: Color, gravity := 0.0, drag := 0.0) -> void:
-	_streaks.emit_particle(Transform3D(Vector3(size, life, 0.0), Vector3(gravity, drag, 0.0), Vector3(1.0, 0.35, 0.0), at), speed, color, Color.BLACK, F)
 
 
 func chunk(at: Vector3, speed: Vector3, size: float, life: float, color: Color, gravity := -11.0, drag := 0.0, page := false) -> void:
@@ -179,37 +170,80 @@ func _n(count: float) -> int:
 	return maxi(1, roundi(count * density))
 
 
-# --- whole showers ---------------------------------------------------------
+# --- single shapes ----------------------------------------------------------
 
-## Many sparks at once. `lean` is where they go, `together` how much they agree.
-func spray(at: Vector3, color: Color, force: float, fall := 9.0, lean := Vector3.UP, together := 0.35, big := 1.0, seconds := 1.5) -> void:
+## A shower of sparks. `share` is how many of them, `lean` where they go, `together` how
+## much they agree about it.
+func spray(at: Vector3, state: int, force: float, seconds := 1.2, share := 1.0, big := 1.0, lean := Vector3.UP, together := 0.35, fall := 9.0) -> MeshInstance3D:
 	var n := _show("spray", seconds)
 	n.position = at
-	n.set_instance_shader_parameter("tint", Vector4(color.r, color.g, color.b, 1.0))
+	n.set_instance_shader_parameter("magic", float(state))
+	n.set_instance_shader_parameter("tint", Vector4(1, 1, 1, -1))
+	n.set_instance_shader_parameter("inward", 0.0)
 	n.set_instance_shader_parameter("lean", Vector4(lean.x, lean.y, lean.z, together))
-	n.set_instance_shader_parameter("seconds", seconds)
 	n.set_instance_shader_parameter("force", force)
 	n.set_instance_shader_parameter("fall", fall)
-	n.set_instance_shader_parameter("big", big * (0.8 + 0.2 * density))
+	n.set_instance_shader_parameter("big", big)
+	n.set_instance_shader_parameter("share", share * density)
+	return n
 
 
-## Splinters of ice that lie about afterwards.
-func splinters(at: Vector3, force: float, big := 1.0) -> void:
+## The same in a colour of its own, for words.
+func spray_in(at: Vector3, color: Color, force: float, seconds := 0.45, share := 0.3, big := 0.7, fall := 2.0) -> void:
+	var n := spray(at, 0, force, seconds, share, big, Vector3.UP, 0.1, fall)
+	n.set_instance_shader_parameter("tint", Vector4(color.r, color.g, color.b, 1.0))
+
+
+## Sparks from all round that come together.
+func pull_in(at: Vector3, state: int, from: float, seconds := 0.34, share := 0.4, big := 0.7) -> void:
+	var n := spray(at, state, 1.0, seconds, share, big)
+	n.set_instance_shader_parameter("inward", from)
+
+
+## The first instants of an explosion: dark, then white with rays.
+func flash(at: Vector3, state: int, size: float, seconds := 0.26, hold := 0.0) -> void:
+	var n := _show("flash", seconds + hold)
+	n.position = at
+	n.scale = Vector3.ONE * size
+	n.set_instance_shader_parameter("magic", float(state))
+	n.set_instance_shader_parameter("hold", hold)
+	n.set_instance_shader_parameter("soft", 1.0 if lights != null and lights.gentle else 0.0)
+
+
+## The shell of an explosion.
+func burst(at: Vector3, state: int, radius: float, seconds: float) -> void:
+	var n := _show("burst", seconds)
+	n.position = at
+	n.scale = Vector3.ONE * radius
+	n.set_instance_shader_parameter("magic", float(state))
+
+
+## The blow that runs over the floor.
+func ring(at: Vector3, state: int, radius: float, strength := 1.0, seconds := 0.5) -> void:
+	var n := _show("ring", seconds)
+	n.position = Vector3(at.x, 0.035, at.z)
+	n.scale = Vector3(radius, 1.0, radius)
+	n.set_instance_shader_parameter("magic", float(state))
+	n.set_instance_shader_parameter("strength", strength)
+
+
+## A star of ice that stands for an instant and breaks.
+func splinters(at: Vector3, force: float, star: float, big := 1.0) -> void:
 	var n := _show("shards")
 	n.position = at
-	n.set_instance_shader_parameter("seconds", 3.4)
 	n.set_instance_shader_parameter("force", force)
+	n.set_instance_shader_parameter("star", star)
 	n.set_instance_shader_parameter("big", big)
 
 
 ## Ice breaks out of the floor.
-func spikes(at: Vector3, radius: float, tall: float, seconds := 5.0) -> void:
+func spikes(at: Vector3, radius: float, tall: float, seconds := 3.0) -> void:
 	var n := _show("spikes", seconds)
 	n.position = Vector3(at.x, 0.0, at.z)
 	n.basis = Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(radius, tall, radius))
 
 
-## Pillar, ring or crown: see plume.gdshader.
+## A crown of water, or a pillar that breaks through the floor: see plume.gdshader.
 func plume(at: Vector3, kind: int, state: int, wide: float, tall: float, seconds: float) -> void:
 	var n := _show("plume", seconds)
 	n.position = at
@@ -229,23 +263,30 @@ func fork(from: Vector3, to: Vector3, width: float, branches := 1.0, seconds := 
 
 ## Lightning out of the ceiling.
 func strike(at: Vector3, power: float) -> void:
+	var root := sqrt(power)
 	var foot := Vector3(at.x, 0.03, at.z)
 	var top := Vector3(clampf(at.x + _rng.randf_range(-3.0, 3.0), -9.0, 9.0), 11.5, at.z + _rng.randf_range(-3.0, 3.0))
-	fork(top, foot, 0.13 + 0.02 * sqrt(power), 1.0, 0.5)
-	fork(top, foot, 0.07, 0.6, 0.36)
-	spray(foot, SPARK[3], 6.0 + sqrt(power) * 2.0, 10.0, Vector3.UP, 0.6, 1.2)
-	scars.mark(at, 2.6 + 0.6 * sqrt(power), Color(0.55, 0.0, 1.0))
-	crawl(foot, 3, 2.0 + sqrt(power))
+	fork(top, foot, 0.085 + 0.018 * root, 1.0, 0.55)
+	flash(foot + Vector3(0, 0.15, 0), 3, 0.7 + 0.15 * root, 0.2)
+	ring(foot, 3, 1.1 + 0.25 * root, 0.8, 0.4)
+	spray(foot, 3, 5.0 + root * 1.6, 1.0, 0.6, 1.0, Vector3.UP, 0.7)
+	scars.mark(at, 2.2 + 0.5 * root, Color(0.55, 0.0, 1.0))
 	if lights != null:
 		lights.burst(at + Vector3(0, 3.0, 0), GLOW[3], 4.5, 16.0, 0.3)
-		lights.burst(foot + Vector3(0, 0.5, 0), Color(0.85, 0.75, 1.0), 2.6, 9.0, 0.4)
+		lights.burst(foot + Vector3(0, 0.5, 0), Color(0.80, 0.68, 1.0), 2.4, 9.0, 0.4)
 
 
 ## Charge that finds its way out all at once.
 func thunder(at: Vector3, power: float, to := Vector3.INF) -> void:
 	blast(at, power, 0.55 + 0.25 * sqrt(power), SpellBody.State.BOLT)
 	if to != Vector3.INF and power > 1.6:        # and the sky answers
-		later(0.05, strike.bind(to, power))
+		later(0.06, strike.bind(to, power))
+
+
+## Lightning at your own feet would be a white scribble across the picture.
+func too_near(at: Vector3) -> bool:
+	var eye := get_viewport().get_camera_3d()
+	return eye != null and eye.global_position.distance_to(at) < 5.0
 
 
 ## Charge runs over the floor and up the columns.
@@ -258,104 +299,73 @@ func crawl(at: Vector3, count: int, reach: float) -> void:
 			var there := Vector3(p.x, 0.0, p.y)
 			if Vector2(there.x - at.x, there.z - at.z).length() < reach + p.z and _rng.randf() < 0.5:
 				to = there + (Vector3(at.x, 0, at.z) - there).normalized() * p.z + Vector3(0, _rng.randf_range(0.8, 4.0), 0)
-		later(_rng.randf() * 0.28, func() -> void:
-			fork(at, to, 0.045, 0.45, 0.22)
+		if too_near(to):
+			continue
+		later(_rng.randf() * 0.26, func() -> void:
+			fork(at, to, 0.024, 0.45, 0.26)
 			if to.y < 1.0:
-				scars.mark(to, 0.9, Color(0.2, 0.0, 0.9))
-			for j in _n(4):
-				streak(to, any_way() * _rng.randf_range(1.0, 4.5), 0.5, 0.35, SPARK[3], -7.0, 1.0))
+				scars.mark(to, 0.9, Color(0.2, 0.0, 0.9)))
 
 
 # --- mages -----------------------------------------------------------------
 
-## The mana in somebody's hands pulls more after it. Call every frame.
+## A lot of mana in somebody's hands pulls more after it. Call every frame.
 func draw_in(who: int, hands: Vector3, state: int, mana: float, delta: float) -> void:
 	var n := _streams[who]
-	var want := clampf(mana / 20.0, 0.0, 1.0)
+	var want := smoothstep(5.0, 26.0, mana)
 	var now: float = n.get_meta("strength", 0.0)
-	now = lerpf(now, sqrt(want), 1.0 - exp(-delta * (5.0 if want > 0.0 else 14.0)))
+	now = lerpf(now, want, 1.0 - exp(-delta * (5.0 if want > now else 14.0)))
 	n.set_meta("strength", now)
 	n.visible = now > 0.03
 	if not n.visible:
 		return
 	n.position = hands
-	var c := SPARK[state]
-	n.set_instance_shader_parameter("tint", Vector4(c.r, c.g, c.b, 1.0) * 0.42)
-	n.set_instance_shader_parameter("strength", now * (0.55 + 0.45 * density))
-	n.set_instance_shader_parameter("floor_y", -hands.y)
-	if now < 0.55:
-		return
-	_stones += delta * (now - 0.45) * 26.0 * density       # small stones leave the floor
-	while _stones >= 1.0:
-		_stones -= 1.0
-		var a := _rng.randf() * TAU
-		var r := _rng.randf_range(0.9, 1.0 + 2.4 * now)
-		chunk(Vector3(hands.x + cos(a) * r, 0.05, hands.z + sin(a) * r), Vector3(0, _rng.randf_range(0.4, 1.3), 0), _rng.randf_range(0.02, 0.07), 1.7, Color(0.17, 0.14, 0.23).lerp(GLOW[state], 0.12), 0.7, 0.5)
+	n.set_instance_shader_parameter("magic", float(state))
+	n.set_instance_shader_parameter("strength", now)
 
 
 ## A spell leaves the hands.
 func let_go(at: Vector3, feet: Vector3, way: Vector3, state: int, mana: float) -> void:
 	var hard := clampf(sqrt(mana) * 0.28, 0.35, 1.6)
-	spray(at + way * 0.3, SPARK[state], 9.0 * hard + 3.0, 6.0, way, 1.5, 0.8 * hard, 0.8)
-	var ring := _show("ring")
-	ring.position = Vector3(feet.x, 0.03, feet.z)
-	ring.scale = Vector3.ONE * (0.35 + 0.45 * hard)
-	ring.set_instance_shader_parameter("tint", GLOW[state].lerp(Color(0.6, 0.55, 0.8), 0.5) * 0.6)
-	for i in _n(9 * hard):
-		var a := _rng.randf() * TAU
-		var out := Vector3(cos(a), 0.0, sin(a))
-		puff(feet + out * 0.4 + Vector3(0, 0.1, 0), (out - way * Vector3(0.8, 0, 0.8)) * _rng.randf_range(1.5, 3.5) * hard, _rng.randf_range(0.4, 0.8), 0.6, Look.STEAM, 0.5, 3.0, Vector2(0.6, 1.3), Color(0.55, 0.5, 0.72, 0.6))
+	flash(at + way * 0.4, state, 0.55 + 0.5 * hard, 0.17)
+	spray(at + way * 0.3, state, 8.0 * hard + 3.0, 0.7, 0.30 + 0.30 * hard, 0.75, way, 1.7, 5.0)
+	if mana > 9.0:
+		ring(feet, state, 1.2 + 0.9 * hard, 0.45, 0.4)
 
 
 # --- words -----------------------------------------------------------------
 
 func gather(at: Vector3) -> void:
-	for i in _n(28):
-		var d := any_way()
-		streak(at + d * 1.15, -d * _rng.randf_range(3.6, 5.2), _rng.randf_range(0.5, 0.9), 0.24, SPARK[0])
+	pull_in(at, 0, 1.05, 0.32, 0.35, 0.6)
 
 
 func chill(at: Vector3) -> void:
-	for i in _n(24):
-		var d := any_way()
-		streak(at + d * 0.2, d * _rng.randf_range(1.8, 4.4), _rng.randf_range(0.4, 0.75), 0.4, SPARK[2], -1.5, 6.0)
-	for i in _n(8):
-		puff(at + any_way() * 0.25, any_way() * _rng.randf_range(0.4, 1.3), _rng.randf_range(0.35, 0.65), 0.6, Look.FROST, -0.5)
+	spray(at, 2, 2.6, 0.55, 0.35, 0.55, Vector3.UP, 0.0, 2.0)
 
 
 ## Mana turning into fire, ice or lightning.
 func change(at: Vector3, state: SpellBody.State) -> void:
-	var look := LOOK_OF[state]
-	for i in _n(14):
-		puff(at + any_way() * 0.12, any_way() * _rng.randf_range(0.6, 2.2), _rng.randf_range(0.35, 0.75), 0.42, look, 3.5 if state == SpellBody.State.FIRE else 0.0, 1.5)
-	for i in _n(20):
-		streak(at, any_way() * _rng.randf_range(2.0, 5.5), _rng.randf_range(0.35, 0.7), 0.45, SPARK[state], -5.0, 1.0)
+	flash(at, state, 0.62, 0.2)
+	spray(at, state, 4.5, 0.6, 0.35, 0.65, Vector3.UP, 0.3, 6.0)
 
 
 func snap(at: Vector3, color: Color, size := 1.0) -> void:
-	var c := Color(color.r * 2.6, color.g * 2.6, color.b * 2.6)
-	for i in _n(16):
-		var d := any_way()
-		streak(at + d * 0.3 * size, d * _rng.randf_range(2.4, 3.8) * size, 0.5, 0.28, c, 0.0, 9.0)
+	spray_in(at, color, 2.6 * size, 0.38, 0.22, 0.6)
 
 
 func shards(at: Vector3) -> void:
-	for i in _n(16 * _room()):
-		var d := any_way()
-		streak(at + d * 0.25, d * _rng.randf_range(1.5, 5.0), _rng.randf_range(0.5, 1.0), 0.8, Color(0.95, 1.5, 1.8), -9.8)
+	spray(at, 2, 5.0, 0.9, 0.40 * _room(), 0.8, Vector3.UP, 0.1, 9.8)
 
 
 func fizzle(at: Vector3, size := 1.0) -> void:
-	for i in _n(6 * _room()):
-		puff(at + any_way() * 0.1, any_way() * 0.5 * size, _rng.randf_range(0.2, 0.42) * size, 0.8, Look.SMOKE, 1.2)
+	for i in _n(4 * _room()):
+		puff(at + any_way() * 0.1, any_way() * 0.35 * size, _rng.randf_range(0.25, 0.45) * size, 0.7, Look.WISP, 1.4, 0.5, Vector2(0.6, 1.2), Color(0.55, 0.5, 0.8, 0.8))
 
 
 func dash(at: Vector3, way: Vector3) -> void:
-	for i in _n(14):
-		var side := any_way()
-		puff(at + Vector3(side.x * 0.4, 0.15, side.z * 0.4), -way * _rng.randf_range(0.5, 3.0) + side * 0.6, _rng.randf_range(0.4, 0.8), 0.5, Look.STEAM, 0.6, 3.0, Vector2(0.6, 1.2), Color(0.7, 0.65, 0.95, 0.7))
-	for i in _n(14):
-		streak(at + Vector3(0, _rng.randf_range(0.2, 1.6), 0) + any_way() * 0.4, -way * _rng.randf_range(2.0, 6.0), 0.9, 0.3, Color(1.4, 1.2, 2.4), 0.0, 4.0)
+	var n := spray(at + Vector3(0, 0.8, 0), 0, 7.0, 0.42, 0.22, 0.9, -way, 1.6, 0.0)
+	n.set_instance_shader_parameter("tint", Vector4(0.55, 0.42, 1.15, 1.0))
+	ring(at, 0, 1.0, 0.35, 0.32)
 
 
 # --- blasts ----------------------------------------------------------------
@@ -365,162 +375,106 @@ func _room() -> float:
 	return clampf(1.25 - _busy / FULL_BLASTS, 0.12, 1.0)
 
 
+## An explosion: PULL seconds in, a white instant, a shell that you can see through soon,
+## and sparks that rain down. No smoke: whoever stands behind it stays in view.
 func blast(at: Vector3, power: float, radius: float, state: SpellBody.State) -> void:
-	var size := radius / 0.62
-	var room := _room() * clampf(0.35 + power * 0.18, 0.4, 1.0)
+	var room := _room()
+	var full := room > 0.45 and power > 0.5      # a swarm shares its big shapes
 	_busy += clampf(power * 0.35, 0.35, 1.0)
-	var glow := GLOW[state]
 	var root := sqrt(maxf(power, 0.0))
+	var wide := radius * 1.2
 	var low := clampf(1.0 - (at.y - 0.6) / (1.2 + radius), 0.0, 1.0)      # how much the floor gets
 	var foot := Vector3(at.x, 0.02, at.z)
-	var full := room > 0.45 and power > 0.5      # a swarm shares its big shapes
-	storm.shock(state, power)
-	var star := _show("star")
-	star.position = at
-	star.scale = Vector3.ONE * size * (0.75 if state == SpellBody.State.STEAM or state == SpellBody.State.WATER else 1.15)
-	star.set_instance_shader_parameter("tint", Color(glow.r, glow.g * 0.9, glow.b * 0.75))
-	if at.y < 3.0:
-		var ring := _show("ring")
-		ring.position = Vector3(at.x, 0.035, at.z)
-		ring.scale = Vector3.ONE * size * (0.9 + 0.2 * size)
-		ring.set_instance_shader_parameter("tint", glow)
+	var seconds := 0.42 + 0.07 * root
+	var great := smoothstep(GREAT * 0.7, GREAT * 1.15, power) if state == SpellBody.State.FIRE or state == SpellBody.State.PLASMA else 0.0
+	wide *= 1.0 + 0.5 * great
+	var soft := state == SpellBody.State.STEAM or state == SpellBody.State.WATER or state == SpellBody.State.RAW
+	flash(at, state, wide * (1.0 if soft else 1.9), 0.15 if state == SpellBody.State.ICE else 0.2 + 0.015 * root, 0.0 if power < 9.0 else 0.035)
+	if at.y < 3.0 and state != SpellBody.State.STEAM:
+		ring(at, state, wide * (1.7 + 0.12 * root), 0.5 + 0.5 * low, 0.42 + 0.03 * root)
 	if low > 0.0 and state != SpellBody.State.STEAM:
-		scars.mark(at, radius * (3.4 if state == SpellBody.State.ICE else 2.5) + 0.8, FloorMemory.trace(state), low * clampf(0.55 + power * 0.12, 0.6, 1.0))
+		later(PULL, scars.mark.bind(at, radius * (3.0 if state == SpellBody.State.ICE else 2.3 + 0.7 * great) + 0.6, FloorMemory.trace(state), low * clampf(0.55 + power * 0.12, 0.6, 1.0)))
 	match state:
 		SpellBody.State.FIRE, SpellBody.State.PLASMA:
-			_fire(at, size, room, LOOK_OF[state], SPARK[state])
-			if full:
-				spray(at, SPARK[state], 7.0 + 2.6 * root, 9.0, Vector3.UP, 0.45, 1.1)
-				if low > 0.2:
-					plume(foot, 1, state, radius * 1.9 + 0.5, 0.7 + 0.35 * root, 0.55)
-					if power > 1.6:
-						plume(foot, 0, state, 0.55 + radius * 0.55, 1.6 + 1.05 * root, 0.75 + 0.05 * root)
-			if power > 4.0 and full:                 # and it keeps raining embers
-				later(0.10, spray.bind(at + Vector3(0, 0.6, 0), SPARK[state], 4.0 + 2.0 * root, 5.0, Vector3.UP, 1.3, 1.0, 2.2))
-			if power > 3.5 and full and low > 0.2:   # the floor breaks open round it
-				for i in _n(minf(power * 0.7, 6.0)):
-					_break_out(foot, radius, state, 0.6 + 0.16 * root)
-			if state == SpellBody.State.PLASMA:
-				crawl(at, 4, radius + 2.0)
-		SpellBody.State.WATER:
-			if full and low > 0.2:
-				plume(foot, 2, state, radius * 1.1 + 0.3, 0.8 + 0.5 * root, 0.6)
-				spray(at, SPARK[5], 5.0 + 1.8 * root, 12.0, Vector3.UP, 0.9, 1.1, 1.3)
-			for i in _n(18 * room):
-				var d := any_way()
-				puff(at + d * 0.2 * size, Vector3(d.x, absf(d.y) * 1.3 + 0.3, d.z) * _rng.randf_range(1.2, 3.6) * size, _rng.randf_range(0.4, 0.9) * size, _rng.randf_range(0.45, 0.8), Look.WATER, -8.0, 1.0, Vector2(0.6, 1.1))
-		SpellBody.State.STEAM:
-			for i in _n(26 * room):
-				var d := any_way()
-				puff(at + d * 0.3 * size, d * _rng.randf_range(2.0, 5.5) * size, _rng.randf_range(0.8, 1.6) * size, _rng.randf_range(0.8, 1.5), Look.STEAM, 0.8, 3.2, Vector2(0.5, 1.3))
+			burst(at, state, wide, seconds)
+			later(PULL, spray.bind(at, state, 5.5 + 1.9 * root, 1.1 + 0.12 * root, room * clampf(0.35 + power * 0.05, 0.4, 1.0), 1.0 + 0.04 * root))
+			if great > 0.5 and full:             # a fountain, and it goes on raining for a while
+				later(PULL, spray.bind(at, state, 9.0 + 1.6 * root, 1.7, 1.0, 1.25, Vector3.UP, 1.5, 11.0))
+				later(0.12, spray.bind(at + Vector3(0, 0.5, 0), state, 3.0 + 1.1 * root, 2.0, 0.6, 1.1, Vector3.UP, 1.5, 6.0))
+			if state == SpellBody.State.PLASMA and full:
+				crawl(at, 3, radius + 2.0)
 		SpellBody.State.ICE:
-			if full:
-				splinters(at, 3.5 + 1.3 * root, 0.75 + 0.12 * root)
-				spray(at, SPARK[2], 7.0 + 2.2 * root, 8.0, Vector3.UP, 0.3, 1.2)
-				if low > 0.2:
-					spikes(at, 0.45 + radius * 0.75, 0.55 + 0.26 * root)
-					if power > 2.5:              # it runs on through the floor
-						for i in _n(minf(power * 0.9, 8.0)):
-							_break_out(foot, radius, state, 0.35 + 0.12 * root)
-			for i in _n(12 * room):
-				puff(at + any_way() * 0.3 * size, any_way() * _rng.randf_range(0.8, 3.0) * size, _rng.randf_range(0.7, 1.3) * size, 0.8, Look.FROST, -0.6, 3.0, Vector2(0.6, 1.2))
-			for i in _n(14 * room * low):              # mist runs out over the floor
-				var a := _rng.randf() * TAU
-				puff(foot + Vector3(cos(a), 0.2, sin(a)) * 0.4, Vector3(cos(a), 0.05, sin(a)) * _rng.randf_range(3.0, 6.5) * minf(size, 1.8), _rng.randf_range(0.7, 1.3), _rng.randf_range(0.9, 1.6), Look.FROST, 0.05, 2.0, Vector2(0.5, 1.4), Color(1, 1, 1, 0.6))
+			splinters(at, 3.0 + 1.1 * root, wide * 1.45, 0.85 + 0.10 * root)
+			later(PULL + STANDS, spray.bind(at, state, 4.5 + 1.7 * root, 1.2, room, 1.0, Vector3.UP, 0.15))      # as it shatters
+			later(PULL + STANDS, ring.bind(at, state, wide * 1.5, 0.5, 0.35))
+			if full and low > 0.2 and power > 2.0:
+				later(PULL, spikes.bind(at, 0.4 + radius * 0.8, 0.30 + 0.05 * root, 2.6))
 		SpellBody.State.BOLT, SpellBody.State.STORM:
+			burst(at, state, wide * 1.1, 0.34)
 			if full:
-				spray(at, SPARK[3], 8.0 + 2.4 * root, 7.0, Vector3.UP, 0.2, 1.0, 0.9)
-			crawl(at, 2 + int(1.5 * root), 1.6 + radius + root * 0.6)
+				var n := _show("nova", 0.42)
+				n.position = at
+				n.scale = Vector3.ONE * wide * 1.7
+			spray(at, 3, 7.0 + 1.8 * root, 0.8, room * 0.8, 0.95, Vector3.UP, 0.15, 7.0)
+			crawl(at, 1 + int(root * 0.6), 1.4 + radius + root * 0.35)
 			if power > 5.0 and room > 0.3:
-				strike(at, power)
-			if power > 3.0 and full:                 # the storm goes on for a moment
-				for i in _n(minf(power * 0.5, 4.0)):
+				later(PULL, strike.bind(at, power))
+				for i in _n(minf(power * 0.3, 3.0)):
 					var a := _rng.randf() * TAU
-					var there := foot + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(2.0, 5.5)
-					later(0.15 + 0.16 * i + _rng.randf() * 0.1, func() -> void: strike(there, 1.0))
-			for i in _n(14 * room):
-				puff(at, any_way() * _rng.randf_range(1.0, 3.5) * size, _rng.randf_range(0.4, 0.8) * size, 0.4, LOOK_OF[state], 0.0, 4.0)
+					var there := foot + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(1.8, 3.6)
+					later(0.2 + 0.16 * i + _rng.randf() * 0.1, strike.bind(there, 1.0))
+		SpellBody.State.WATER:
+			burst(at, state, wide, seconds)
+			if full and low > 0.2:
+				plume(foot, 2, state, radius * 1.1 + 0.3, 0.55 + 0.22 * root, 0.6)
+			later(PULL, spray.bind(at, state, 4.0 + 1.5 * root, 1.0, room, 1.1, Vector3.UP, 0.9, 12.0))
+		SpellBody.State.STEAM:
+			burst(at, state, wide * 1.3, 0.6)
+			for i in _n(4 * room):
+				puff(at + any_way() * 0.3 * radius, any_way() * 0.7 + Vector3(0, 0.8, 0), _rng.randf_range(0.8, 1.3) * radius, _rng.randf_range(0.6, 1.0), Look.WISP, 1.2, 1.5, Vector2(0.6, 1.4))
 		_:
-			for i in _n(20 * room):
-				puff(at, any_way() * _rng.randf_range(1.0, 3.5) * size, _rng.randf_range(0.4, 0.8) * size, 0.5, LOOK_OF[state], 0.0, 4.0)
-
-
-## Spikes or flames somewhere near a blast, a moment later the further away they are.
-func _break_out(foot: Vector3, radius: float, state: int, tall: float) -> void:
-	var a := _rng.randf() * TAU
-	var far := _rng.randf_range(0.9, 2.1) * radius + 0.8
-	var there := HallPlan.keep_inside(foot + Vector3(cos(a), 0, sin(a)) * far, 0.3)
-	there.y = 0.02
-	later(far * 0.055, func() -> void:
-		if state == SpellBody.State.ICE:
-			spikes(there, _rng.randf_range(0.35, 0.65), tall * _rng.randf_range(0.7, 1.3), _rng.randf_range(3.0, 4.6))
-			for i in _n(3):
-				streak(there, Vector3(_rng.randf_range(-1.5, 1.5), _rng.randf_range(2.0, 5.0), _rng.randf_range(-1.5, 1.5)), 0.8, 0.7, SPARK[2], -9.0, 0.5)
-		else:
-			plume(there, 0, state, _rng.randf_range(0.25, 0.42), tall * _rng.randf_range(1.0, 1.9), 0.6)
-			for i in _n(4):
-				streak(there, Vector3(_rng.randf_range(-1.5, 1.5), _rng.randf_range(3.0, 7.0), _rng.randf_range(-1.5, 1.5)), 1.0, 0.9, SPARK[state], -7.0, 0.5)
-		scars.mark(there, 1.4, FloorMemory.trace(state), 0.9))
-
-
-func _fire(at: Vector3, size: float, room: float, flame: Look, spark: Color) -> void:
-	for i in _n(12 * room):
-		var d := any_way()
-		puff(at + d * 0.35 * size, d * _rng.randf_range(0.7, 2.7) * size + Vector3(0, 1.6, 0), _rng.randf_range(0.9, 1.8) * size, _rng.randf_range(1.2, 1.9), Look.SMOKE, 1.4 * size, 1.9, Vector2(0.45, 1.35))
-	for i in _n(26 * room):
-		var d := any_way()
-		puff(at + d * 0.25 * size, d * _rng.randf_range(1.6, 5.4) * size, _rng.randf_range(0.65, 1.4) * size, _rng.randf_range(0.42, 0.66), flame, 2.4 * size, 6.5, Vector2(0.75, 1.1))
-	for i in _n(12 * room):
-		var d := any_way()
-		d.y = absf(d.y) + 0.1
-		streak(at + d * 0.15, d * _rng.randf_range(3.5, 11.0) * minf(size, 1.7), _rng.randf_range(0.9, 1.8), _rng.randf_range(0.6, 1.1), spark, -9.0, 1.1)
-	for i in _n(12 * room):
-		var d := any_way()
-		d.y = absf(d.y)
-		chunk(at, d * _rng.randf_range(2.0, 6.5) * minf(size, 1.7), _rng.randf_range(0.04, 0.13), 1.5, Color(0.035, 0.022, 0.07))
+			burst(at, state, wide, 0.4)
+			spray(at, 0, 3.5 + root, 0.7, 0.5 * room, 0.8)
 
 
 func pages(at: Vector3, count: float) -> void:
 	for i in _n(count * _room()):
 		var d := any_way()
-		chunk(at + d * 0.6, Vector3(d.x, absf(d.y) + 0.4, d.z) * _rng.randf_range(1.5, 4.0), _rng.randf_range(0.2, 0.3), 3.6, Color(0.80, 0.66, 0.40), -0.6, 1.8, true)
+		chunk(at + d * 0.6, Vector3(d.x, absf(d.y) + 0.4, d.z) * _rng.randf_range(1.5, 4.0), _rng.randf_range(0.2, 0.3), 3.2, Color(0.80, 0.66, 0.40), -0.6, 1.8, true)
 
 
 func arc(from: Vector3, to: Vector3, power: float) -> void:
-	var wide := 0.05 + 0.030 * sqrt(power)
+	if power < 0.55:                              # between two orbs, again and again: a thin thread
+		fork(from, to, 0.020, 0.25, 0.2)
+		return
+	var wide := 0.040 + 0.022 * sqrt(power)
 	fork(from, to, wide, clampf(power * 0.5, 0.25, 1.0))
 	if power > 1.5 and _busy < 2.0:
-		fork(from, to, wide * 0.55, 0.5, 0.26)
+		fork(from, to, wide * 0.45, 0.4, 0.26)
 	_busy += 0.2
-	storm.shock(SpellBody.State.BOLT, power * 0.4)
 	if power > 0.8 and _room() > 0.5:
-		spray(to, SPARK[3], 5.0 + sqrt(power), 8.0, (from - to).normalized(), 0.5, 0.85, 0.7)
-		crawl(to, 1 + int(sqrt(power)), 1.6)
+		flash(to, 3, 0.7 + 0.12 * sqrt(power), 0.18)
+		spray(to, 3, 4.5 + sqrt(power), 0.6, 0.5, 0.8, (from - to).normalized(), 0.5, 8.0)
+		crawl(to, 1 + int(sqrt(power) * 0.5), 1.6)
 	else:
-		for i in _n(12 * _room()):
-			streak(to, any_way() * _rng.randf_range(1.5, 6.0), 0.6, 0.4, SPARK[3], -8.0, 1.0)
+		spray(to, 3, 3.5, 0.4, 0.15 * _room() + 0.03, 0.6)
 	scars.mark(to, 1.3, Color(0.15, 0.0, 1.0), clampf(1.4 - to.y * 0.5, 0.0, 1.0))
 
 
 ## Someone burning, dripping or frozen. Returns the colour to light them with; its
 ## alpha is how much.
 func wear(t: Target, at: Transform3D, delta: float) -> Color:
-	var glow := Color(1, 1, 1, 0)
 	if t.burning > 0.0:
-		var n := delta * 26.0 * density
+		var n := delta * 15.0 * density
 		while randf() < n:
 			n -= 1.0
-			puff(at * Vector3(randf_range(-0.34, 0.34), randf_range(0.4, 1.7), randf_range(-0.2, 0.34)), Vector3(0, 0.6, 0), randf_range(0.30, 0.62), 0.55, Look.FLAME, 2.6, 0.0, Vector2(0.9, 0.3))
-		glow = Color(1.0, 0.45, 0.16, minf(t.burning, 1.0) * 0.22)
-	elif t.frozen > 0.0:
-		if randf() < delta * 9.0:
-			puff(at * Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.6), 0.3), Vector3(0, -0.2, 0), 0.4, 0.8, Look.FROST)
-		glow = Color(0.25, 0.75, 1.0, minf(t.frozen, 1.0) * 0.55)
-	elif t.wet > 0.02:
-		if randf() < delta * 14.0:
-			streak(at * Vector3(randf_range(-0.45, 0.45), randf_range(0.5, 1.7), randf_range(-0.1, 0.4)), Vector3.ZERO, 0.35, 0.5, SPARK[SpellBody.State.WATER], -9.0)
-		glow = Color(0.08, 0.36, 0.95, minf(t.wet, 1.0) * 0.30)
-	return glow
+			puff(at * Vector3(randf_range(-0.32, 0.32), randf_range(0.3, 1.6), randf_range(-0.2, 0.32)), Vector3(0, 0.6, 0), randf_range(0.22, 0.45), 0.45, Look.FLAME, 2.6, 0.0, Vector2(0.9, 0.3))
+		return Color(1.0, 0.45, 0.16, minf(t.burning, 1.0) * 0.22)
+	if t.frozen > 0.0:
+		return Color(0.25, 0.75, 1.0, minf(t.frozen, 1.0) * 0.55)
+	if t.wet > 0.02:
+		return Color(0.08, 0.36, 0.95, minf(t.wet, 1.0) * 0.30)
+	return Color(1, 1, 1, 0)
 
 
 ## Shows everything once, out of sight, so no shader has to load in a fight.
@@ -530,32 +484,50 @@ func warm_up(at: Vector3) -> void:
 	arc(at, at + Vector3.UP * 0.1, 0.1)
 	pages(at, 1)
 	fizzle(at, 0.1)
-	spray(at, Color.BLACK, 0.1)
-	splinters(at, 0.1, 0.01)
+	pull_in(at, 0, 0.1)
+	splinters(at, 0.1, 0.01, 0.01)
 	spikes(at, 0.01, 0.01, 0.2)
-	plume(at, 0, 1, 0.01, 0.01, 0.2)
+	plume(at, 2, 5, 0.01, 0.01, 0.2)
 	fork(at, at + Vector3.UP * 0.1, 0.01)
+	var n := _show("nova")
+	n.position = at
+	n.scale = Vector3.ONE * 0.01
+	for s in _streams:
+		s.position = at
+		s.set_meta("strength", 0.05)
+		s.visible = true
 	_busy = 0.0
 	_soon.clear()
 	scars.wipe()
-	storm.clear()
 
 
 # --- meshes ----------------------------------------------------------------
 
-func _diamond() -> ArrayMesh:
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0.35, 0), Vector3(0.5, 0, 0), Vector3(0, -0.65, 0), Vector3(-0.5, 0, 0)])
-	a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
-	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return m
+## Flat strips, `parts` long: UV along and across, UV2.x which one, 0 to 1.
+static func strips(count: int, parts: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var which := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in count:
+		_strip(v, uv, which, idx, parts, Vector2(i / float(count), 0.0))
+	return _mesh(v, PackedVector3Array(), uv, which, PackedColorArray(), idx)
 
 
-## Many small diamonds in one mesh, each with a way to go and its own luck.
-func _sparks(count: int) -> ArrayMesh:
+static func _strip(v: PackedVector3Array, uv: PackedVector2Array, which: PackedVector2Array, idx: PackedInt32Array, parts: int, tag: Vector2) -> void:
+	var first := v.size()
+	for i in parts + 1:
+		for side in 2:
+			v.append(Vector3(i / float(parts), side, 0))
+			uv.append(Vector2(i / float(parts), side))
+			which.append(tag)
+		if i < parts:
+			var b := first + i * 2
+			idx.append_array([b, b + 1, b + 2, b + 2, b + 1, b + 3])
+
+
+## Many small pointed strips in one mesh, each with a way to go and its own luck.
+static func sparks(count: int) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -567,7 +539,7 @@ func _sparks(count: int) -> ArrayMesh:
 		var a := i * 2.39996
 		var way := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
 		var luck := Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())
-		for corner: Vector3 in [Vector3(0, 0.35, 0), Vector3(0.5, 0, 0), Vector3(0, -0.65, 0), Vector3(-0.5, 0, 0)]:
+		for corner: Vector3 in [Vector3(0, 0.30, 0), Vector3(0.5, 0.05, 0), Vector3(0, -0.70, 0), Vector3(-0.5, 0.05, 0)]:
 			v.append(corner)
 			n.append(way)
 			c.append(luck)
@@ -576,24 +548,28 @@ func _sparks(count: int) -> ArrayMesh:
 	return _mesh(v, n, PackedVector2Array(), PackedVector2Array(), c, idx)
 
 
-func _splinters(count: int) -> ArrayMesh:
+## Thin crystals, one high along y with their foot at 0, all in one place. The shader
+## turns and moves them.
+func _needles(count: int) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
+	var uv := PackedVector2Array()
 	var u := PackedVector2Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	for i in count:
 		var luck := Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())
-		var way := Vector2(rng.randf(), rng.randf_range(0.1, 0.95))
-		var wide := rng.randf_range(0.03, 0.07)
-		var tip := Vector3(0, rng.randf_range(0.10, 0.24), 0)
-		var end := Vector3(0, -rng.randf_range(0.05, 0.14), 0)
-		var ring: Array[Vector3] = []
-		for k in 3:
-			ring.append(Vector3(cos(k * TAU / 3.0), 0, sin(k * TAU / 3.0)) * wide)
-		for k in 3:
-			for tri: Array in [[ring[k], ring[(k + 1) % 3], tip], [ring[(k + 1) % 3], ring[k], end]]:
+		var y := 1.0 - 1.5 * (i + 0.5) / count       # few of them go down into the floor
+		var way := Vector2(fposmod(i * 0.381966, 1.0), y)
+		var wide := rng.randf_range(0.028, 0.048)
+		var tip := Vector3(0, 0.17, 0)
+		var end := Vector3(0, -0.11, 0)
+		var ring_: Array[Vector3] = []
+		for k in 4:
+			ring_.append(Vector3(cos(k * TAU / 4.0), 0, sin(k * TAU / 4.0)) * wide)
+		for k in 4:
+			for tri: Array in [[ring_[k], ring_[(k + 1) % 4], tip], [ring_[(k + 1) % 4], ring_[k], end]]:
 				var normal: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
 				if normal.dot(tri[0] + tri[1] + tri[2]) < 0.0:
 					normal = -normal
@@ -602,7 +578,8 @@ func _splinters(count: int) -> ArrayMesh:
 					n.append(normal)
 					c.append(luck)
 					u.append(way)
-	return _mesh(v, n, PackedVector2Array(), u, c, PackedInt32Array())
+					uv.append(Vector2(clampf((x.y + 0.11) / 0.28, 0.0, 1.0), 1.0 if i % 3 == 0 else 0.0))      # every third is a great one
+	return _mesh(v, n, uv, u, c, PackedInt32Array())
 
 
 func _spikes(count: int) -> ArrayMesh:
@@ -657,27 +634,50 @@ func _open_tube(around: int, rings: int) -> ArrayMesh:
 	return _mesh(v, n, uv, PackedVector2Array(), PackedColorArray(), idx)
 
 
-## The main stroke and nine branches, as flat strips.
+## The main stroke, nine branches and a wide strip for the light round it.
 func _forks() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var which := PackedVector2Array()
 	var idx := PackedInt32Array()
+	_strip(v, uv, which, idx, 16, Vector2(10, 0))
 	for branch in 10:
-		var parts := 34 if branch == 0 else 11
-		var first := v.size()
-		for i in parts + 1:
-			for side in 2:
-				v.append(Vector3(i / float(parts), side, 0))
-				uv.append(Vector2(i / float(parts), side))
-				which.append(Vector2(branch, 0.0 if branch == 0 else 0.08 + 0.80 * fposmod(branch * 0.618, 1.0)))
-			if i < parts:
-				var b := first + i * 2
-				idx.append_array([b, b + 1, b + 2, b + 2, b + 1, b + 3])
+		_strip(v, uv, which, idx, 40 if branch == 0 else 11, Vector2(branch, 0.0 if branch == 0 else 0.08 + 0.80 * fposmod(branch * 0.618, 1.0)))
 	return _mesh(v, PackedVector3Array(), uv, which, PackedColorArray(), idx)
 
 
-func _mesh(v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, c: PackedColorArray, idx: PackedInt32Array) -> ArrayMesh:
+## Strokes from one point, each with a branch.
+func _nova(count: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var which := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in count:
+		_strip(v, uv, which, idx, 16, Vector2(i / float(count), 0))
+		_strip(v, uv, which, idx, 8, Vector2(i / float(count), 1))
+	return _mesh(v, PackedVector3Array(), uv, which, PackedColorArray(), idx)
+
+
+## A ball that is in the mesh twice, so that one draw call can show its far side first.
+func _ball_twice(around: int, rings: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var which := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for near in 2:
+		var first := v.size()
+		for j in rings + 1:
+			for i in around + 1:
+				var a := i * TAU / around
+				var b := j * PI / rings
+				v.append(Vector3(cos(a) * sin(b), cos(b), sin(a) * sin(b)))
+				which.append(Vector2(near, 0))
+				if i < around and j < rings:
+					var k := first + j * (around + 1) + i
+					idx.append_array([k, k + 1, k + around + 1, k + around + 1, k + 1, k + around + 2])
+	return _mesh(v, v, PackedVector2Array(), which, PackedColorArray(), idx)
+
+
+static func _mesh(v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, c: PackedColorArray, idx: PackedInt32Array) -> ArrayMesh:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v

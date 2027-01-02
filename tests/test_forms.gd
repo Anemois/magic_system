@@ -10,6 +10,7 @@ func _init() -> void:
 	_counters()
 	_shapes()
 	_wills()
+	_ends()
 	_kept_in_all_forms()
 	print("FAILED: %d" % failed if failed else "all forms work")
 	quit(1 if failed else 0)
@@ -352,6 +353,9 @@ func _wills() -> void:
 	check("charge that circles you zaps who comes near", r.harm[1] > 1.0 and r.events.get("arc", 0) >= 3, "%.1f harm, %d arcs" % [r.harm[1], r.events.get("arc", 0)])
 	r = _shoot("GGZVOX", 11.0, 1.0)
 	check("but not from far away", r.harm[1] == 0.0)
+	r = _shoot("GGZVOX", 30.0, 6.0)
+	check("two orbs spark now and then, not all the time", r.events.get("arc", 0) > 2 and r.events.arc < 10, "%d arcs in 6 s" % r.events.get("arc", 0))
+	r = _shoot("GGZVOX", 11.0, 1.0)
 	var sim: SpellSim = r.sim
 	sim.release(0)
 	r = _watch(sim, 0.2)
@@ -440,6 +444,23 @@ func _wills() -> void:
 	sim._hurt(sim.targets[0], 4.0, Vector3.ZERO, SpellBody.State.FIRE, 0)
 	check("and a hit shakes them", sim.casters[0].heat > 200, "%d" % sim.casters[0].heat)
 
+	# Caught by a whirlwind, a dash takes you out
+	var caught: Array[float] = []
+	for dash: bool in [false, true]:
+		sim = _pair(6.0)
+		_say(sim, "GGKOP")
+		sim.release(0)
+		var aloft := 0.0
+		for i in 8 * SpellSim.HZ:
+			sim.step()
+			aloft += SpellSim.DT if sim.casters[1].pos.y > 0.15 else 0.0
+			if dash and aloft > 1.0 and aloft < 1.2:      # what the player does for 0.2 s
+				if aloft - SpellSim.DT <= 1.0:
+					sim.dash(1)
+				sim.casters[1].pos = HallPlan.keep_inside(sim.casters[1].pos + Vector3.RIGHT * Player.DASH_SPEED * SpellSim.DT, 0.4)
+		caught.append(aloft)
+	check("a dash leaves a whirlwind that carries you", caught[0] > 5.0 and caught[1] < 2.6, "%.1f s in the air, %.1f with a dash" % [caught[0], caught[1]])
+
 	# Layers
 	r = _shoot("GGZVOXGGFOP", 7.0, 6.0)
 	check("a blizzard with sparks round it does both", r.events.get("arc", 0) >= 2 and r.lifted > 0.3 and r.harm[1] > 2.0, "%d arcs, lifted %.1f m, %.1f harm" % [r.events.get("arc", 0), r.lifted, r.harm[1]])
@@ -460,6 +481,116 @@ func _wills() -> void:
 	r = _watch(sim, 0.05)
 	var hunter := sim.world.filter(func(b: SpellBody) -> bool: return b.caster == 0)
 	check("cold hunts the fireball, not the mage", hunter.size() == 1 and hunter[0].prey is SpellBody)
+
+
+## What stays must also stop, and nothing may be let go that nobody let go.
+func _ends() -> void:
+	for words: String in ["GGKSJVP", "GGZSJVP", "GGFSJVRP", "GKSSJP", "GKSXGSJRP"]:
+		var r := _shoot(words, 6.0, 45.0)
+		check("nothing empty is left of " + words, not r.sim.world.any(func(b: SpellBody) -> bool: return b.is_shell and b.kids.is_empty()), "%d things" % r.sim.world.size())
+	var sim := _pair()
+	sim.casters[0].pos = HallPlan.keep_inside(Vector3(99.0, 0, 3.0), 0.4)
+	sim.casters[0].aim = Vector3.FORWARD
+	_say(sim, "GKSP")
+	sim.release(0)
+	_watch(sim, 0.5)
+	check("a shot along the wall does not burst in your hand", sim.world.size() == 1 and sim.world[0].pos.z < -1.0)
+	sim.world.clear()
+	_say(sim, "GGKSJVGGZVOX")
+	sim.release(0)
+	var out := -9.0
+	for i in 600:
+		sim.casters[0].yaw = i * 0.01
+		sim.step()
+		for b in sim.world:
+			out = maxf(out, absf(b.pos.x) - HallPlan.SHELF_FACE)
+	check("what stays with you does not go into the wall", out < 0.0, "%.2f m" % out)
+
+	sim = _pair()
+	sim.air = null
+	_say(sim, "GGKSJVP")
+	sim.release(0)
+	var idle := 0.0
+	for i in 12 * SpellSim.HZ:
+		sim.casters[1].pos = HallPlan.keep_inside(Vector3(99.0, 0, 3.0), 0.4)
+		var roamer := _spirit(sim)
+		var was := roamer.pos if roamer != null else Vector3.ZERO
+		sim.step()
+		idle += SpellSim.DT if i > 3 * SpellSim.HZ and roamer != null and was.distance_to(roamer.pos) < 0.4 * SpellSim.DT else 0.0
+	check("a spirit does not get stuck where a wall cuts off its way round somebody", idle < 1.0, "still for %.1f s" % idle)
+
+	sim = _pair()
+	_say(sim, "GGKSJV")
+	sim.release(0)
+	var spirit: SpellBody = _spirit(sim)
+	for i in 5:
+		sim.say(Words.Id.GATHER, 0)
+	check("bursting a spell in your hands does not send off your spirit", sim.casters[0].drop and sim.casters[0].hand.is_empty())
+	sim.release(0)
+	check("nor does letting go after that", spirit.bound() and not sim.casters[0].drop)
+	_say(sim, "S")
+	sim.casters[0].drop = true                    # a fire beside you reached your empty hands
+	sim.release(0)
+	check("and a fire beside you leaves your shield up", sim.casters[0].shield != null and spirit.bound())
+	sim.casters[0].heat = 1700
+	sim.say(Words.Id.PULL, 0)
+	check("too many words at once do take it down", sim.casters[0].shield == null)
+
+	sim = _pair()
+	sim.air = null
+	_say(sim, "G".repeat(230))
+	sim.casters[0].heat = 1000
+	_watch(sim, 1.0)
+	check("even the heaviest hands cool in the end", sim.casters[0].heat < 1000, "%d of 1000 left" % sim.casters[0].heat)
+
+	sim = _pair(7.0)
+	sim.casters[0].aim = Vector3.FORWARD
+	_say(sim, "GGGGKKJPP")
+	sim.release(0)
+	_watch(sim, 0.3)
+	_say(sim, "C")
+	sim.step()
+	check("Chill is a word too, and ends a beam", not sim.world.any(func(b: SpellBody) -> bool: return b.streams))
+
+	sim = _pair(6.0)
+	_say(sim, "GGKSJVP")
+	sim.casters[0].aim = Vector3.FORWARD
+	sim.release(0)
+	_watch(sim, 1.0)
+	sim.targets[0].health = 0.0
+	check("the spirits of a fallen mage do nothing any more", _watch(sim, 5.0).harm[1] == 0.0)
+
+	sim = _pair()
+	var wind := SpellBody.mote(0.2)
+	wind.spin = 1.0
+	wind.free = true
+	var orb := SpellBody.mote(5.0)
+	orb.pull = 1
+	orb.free = true
+	orb.holder = wind
+	sim.world.append_array([wind, orb] as Array[SpellBody])
+	for i in SpellSim.MAX_WORLD:
+		var b := SpellBody.mote(3.0)
+		b.free = true
+		sim.world.append(b)
+	sim._make_room()
+	check("what has to make room is gone for those who went with it", wind.dead and sim.world.size() == SpellSim.MAX_WORLD)
+
+	# A round that is over
+	sim = _pair(6.0)
+	var duel := Duel.new(0)
+	duel.phase = Duel.Phase.FIGHT
+	_say(sim, "GGGKKSSP", 1)
+	sim.targets[0].health = 1.0
+	sim.casters[1].aim = (sim.targets[0].center() - sim.casters[1].hand_pos()).normalized()
+	sim.release(1)
+	_say(sim, "GGG", 0)
+	sim.targets[1].health = 0.0
+	check("a round ends when one has fallen", duel.update(sim) == "round" and duel.last_winner == 0 and sim.casters[0].hand.is_empty())
+	var hurt := _watch(sim, 2.0)
+	check("and the winner does not fall after it", hurt.harm[0] > 1.0 and not sim.targets[0].beaten() and sim.targets[0].health == 1.0, "%.1f harm" % hurt.harm[0])
+	duel.phase = Duel.Phase.OVER
+	check("a duel that is over says so for as long as somebody asks", duel.update(sim) == "over" and duel.update(sim) == "over")
 
 
 ## Mana is never made or lost, in any form.
