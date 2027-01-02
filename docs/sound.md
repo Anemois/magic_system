@@ -29,7 +29,7 @@ Layers: a transient, a body, weight below, a tail in the hall. The hall is a syn
 | Family | Built from |
 |---|---|
 | Gather | A breath in and a singing bowl that scoops up into its note. Thin air: nearly only breath. No mana: a dry jar and a dull knock, no note |
-| Kindle | Flint, a flame that catches, a warm string |
+| Kindle | One soft breath of flame, a warm string. It had flint and crackling, which was annoying as often as it is said |
 | Freeze | Glass struck twice, a small crack running off |
 | Charge | A hopping FM buzz and a rain of sparks |
 | Chill | A breath out of exactly 0.17 s, as long as heat would be a shock. Never change its pitch or length. `chill_done` says it is safe |
@@ -37,7 +37,7 @@ Layers: a transient, a body, weight below, a tail in the hall. The hall is a syn
 | Pierce | A rising line, then a tiny ping |
 | Split | One string, then two |
 | Push | A drum and a gust | 
-| Pull | Grows backwards and is caught |
+| Pull | Gripped at once, and a note pulled up to its pitch. It used to swell for 0.27 s first and felt late: a word must be loudest within 0.1 s |
 | Spin | Three notes in a ring, air going round |
 | Root | A stone set down, the lowest string, a creak |
 | Fire | Roar (noise through a filter that opens and closes), embers, a falling boom |

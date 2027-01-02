@@ -304,6 +304,7 @@ func _test_trainer() -> void:
 	game.me.hand.clear()
 	await create_timer(1.5).timeout
 	await _test_lost_spells()
+	_test_gloves()
 	await _test_page_in_duel()
 	_check("nobody loses in practice", not game.me.body.beaten() and not game.foe.body.beaten())
 	game.start_practice()
@@ -353,6 +354,13 @@ func _test_lost_spells() -> void:
 
 ## Time stands still behind a page. The first moment after it has no length, and
 ## nobody may be thrown out of the hall by that.
+func _test_gloves() -> void:
+	for side in 2:
+		var hand: Node3D = game.mage.gloves[side]
+		_check("hand %d points away from its mage" % side, -hand.basis.z.normalized().z < -0.7, str(hand.basis))
+		_check("hand %d is a %s hand" % [side, ["left", "right"][side]], (hand.basis.determinant() > 0.0) == (side == 1))
+
+
 func _test_page_in_duel() -> void:
 	game.start_duel(0, 3)
 	await create_timer(0.3).timeout

@@ -57,6 +57,7 @@ var free := false                          # out of the hands
 var falls := false                         # nothing holds it up
 var planted := false                       # in the ground
 var holder: SpellBody                      # what it stays with, if that is not its mage
+var held_at := Vector3.INF                 # where that was a moment ago
 var here := 1.0                            # how fast time runs where it is
 var streams := false                       # a beam out of its mage's hands
 var line := 0.0                            # how long that beam is

@@ -200,6 +200,13 @@ func pull_in(at: Vector3, state: int, from: float, seconds := 0.34, share := 0.4
 	n.set_instance_shader_parameter("inward", from)
 
 
+## The same in the colour of a word: quick, and all of it at once.
+func draw_together(at: Vector3, color: Color) -> void:
+	var n := spray(at, 0, 1.0, 0.22, 0.55, 0.9)
+	n.set_instance_shader_parameter("inward", 1.5)
+	n.set_instance_shader_parameter("tint", Vector4(color.r, color.g, color.b, 1.0))
+
+
 ## The first instants of an explosion: dark, then white with rays.
 func flash(at: Vector3, state: int, size: float, seconds := 0.26, hold := 0.0) -> void:
 	var n := _show("flash", seconds + hold)

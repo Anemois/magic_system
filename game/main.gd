@@ -957,10 +957,10 @@ func _show_change(name: String, at: Vector3) -> void:
 
 
 func _show_word(word: Words.Id, share := 1.0) -> void:
-	var center := me.hand_pos()
+	var center := me.hand_pos() + _hands_in_view()      # where you see the spell, not where the rules have it
 	var hue := Words.COLORS[word]
 	mage.react(word)
-	hud.call_out(Words.NAMES[word], rig.camera.unproject_position(center + rig.camera.global_basis * Vector3(0.75, 0.42, 0)), hue)
+	hud.call_out(Words.NAMES[word], rig.camera.unproject_position(me.hand_pos() + rig.camera.global_basis * Vector3(0.75, 0.42, 0)), hue)
 	var held := me.hand.size()
 	match word:
 		Words.Id.GATHER:
@@ -986,7 +986,10 @@ func _show_word(word: Words.Id, share := 1.0) -> void:
 		Words.Id.PUSH:
 			rig.kick(Vector3(0, 0, 0.55))
 		Words.Id.PULL:
-			fx.snap(center, hue, 1.3)
+			fx.draw_together(center, hue)
+			for b in me.hand:
+				painter.squeeze(b.id)
+			lights.burst(center, hue, 1.6, 4.5, 0.2)
 			rig.kick(Vector3(0, 0, -0.45))
 		Words.Id.SPLIT:
 			fx.snap(center, hue, 1.4)

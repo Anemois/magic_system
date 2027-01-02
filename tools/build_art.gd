@@ -454,6 +454,8 @@ func _mage() -> void:
 	glove.taper(PackedVector3Array([Vector3(0.06, 0.0, 0.0), Vector3(0.125, 0.03, -0.03), Vector3(0.150, 0.065, -0.065)]), PackedFloat32Array([0.045, 0.042, 0.035]), GLOVE, 10, 0.07)
 	glove.ball(Vector3(0.150, 0.065, -0.065), 0.036, GLOVE, Vector3.ONE, 0.07)
 	glove.ring(Vector3(0, 0, 0.10), 0.065, 0.118, BRASS, Basis(Vector3.RIGHT, PI / 2.0), 0.05, 20)
+	glove.ball(Vector3(0, 0, 0.105), 0.094, ROBE, Vector3(1, 1, 0.80))      # the wrist, for who looks from behind
+	glove.ring(Vector3(0, 0, 0.145), 0.052, 0.088, ROBE_LIGHT, Basis(Vector3.RIGHT, PI / 2.0), 0.0, 20)
 	_save(glove, "mage_glove", toon)
 
 	var book := MeshBaker.new()

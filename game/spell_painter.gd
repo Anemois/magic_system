@@ -144,6 +144,12 @@ static func power_of(mana: float) -> float:
 	return 1.0 - exp(-maxf(mana, 0.0) / 16.0)
 
 
+## Pull: for a moment it is drawn together.
+func squeeze(id: int) -> void:
+	if _looks.has(id):
+		(_looks[id] as Look).size *= 0.55
+
+
 func paint(b: SpellBody, at: Vector3, drift: Vector3, held: bool, delta: float) -> void:
 	var k: Look = _looks.get(b.id)
 	var total := b.total_mana()
@@ -548,7 +554,7 @@ func _paint_whirl(b: SpellBody, p: Vector3, k: Look, held: bool, delta: float) -
 	var solid := clampf(0.45 + b.bulk() * 0.06, 0.45, 1.0)
 	if held:
 		var small := 0.30 / maxf(reach, 0.3) * clampf(k.age * 5.0, 0.2, 1.0) * (0.75 if _crowd > 8 else 1.0)
-		_put("funnel", Transform3D(Basis.from_scale(Vector3(reach * small, 0.62, reach * small)), p - Vector3(0, 0.28, 0)), Color(b.spin, solid, state, b.id % 23))
+		_put("funnel", Transform3D(Basis.from_scale(Vector3(reach * small, 0.62, reach * small)), p - Vector3(0, 0.28, 0)), Color(b.spin, -solid, state, b.id % 23))
 		_put_corona(state, p - Vector3(0, 0.10, 0), k.size * 0.45, k.power, Vector3.ZERO, b.id % 11, 1.0)
 		_put_sparks(Sparks.BALL, state, p, Vector3(k.size, 0, 0), Vector3.ZERO, 0.3 + 0.4 * k.power, 1.3, 0.65, b.spin, b.id % 7)
 		return

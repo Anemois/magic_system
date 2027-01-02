@@ -10,10 +10,28 @@ func _init() -> void:
 	_counters()
 	_shapes()
 	_wills()
+	_carried()
 	_ends()
 	_kept_in_all_forms()
 	print("FAILED: %d" % failed if failed else "all forms work")
 	quit(1 if failed else 0)
+
+
+## What a whirlwind carries stays round it while it flies.
+func _carried() -> void:
+	var sim := Duels.room()
+	sim.casters[0].aim = Vector3.FORWARD
+	_say(sim, "GSVOGGKOP")
+	sim.release(0)
+	var most := 0.0
+	var seen := 0
+	for i in int(2.0 * SpellSim.HZ):
+		sim.step()
+		for b in sim.world:
+			if b.holder != null and i > SpellSim.HZ / 2.0:
+				seen += 1
+				most = maxf(most, Vector2(b.pos.x - b.holder.pos.x, b.pos.z - b.holder.pos.z).length() - b.holder.reach())
+	check("orbs round a tornado keep up with it", seen > 0 and most < 1.2, "%.2f m outside it" % most)
 
 
 ## Two mages, `apart` metres from each other, facing each other.

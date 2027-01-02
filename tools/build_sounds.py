@@ -543,14 +543,15 @@ def word_gather(rng, v):
 
 
 def word_kindle(rng, v):
-	"""Flint, a flame that catches, and a warm string."""
+	"""A flame that catches with one soft breath, and a warm string. The crackling was
+	annoying as often as this word is said, so there is next to none."""
 	n = secs(0.75)
 	t = clock(n)
 	f = hz(STEPS[v] - 12)
-	flint = mix(n, at(snap(n, rng, 0.0018, 700, 4200), -9), (at(snap(n, rng, 0.0022, 600, 3800), -6), 0.034))
-	flame = roar(n, rng, lambda t: 0.75 * np.exp(-np.maximum(0, t - 0.05) / 0.16), 0.5) * dying(np.maximum(0, t - 0.03), 0.04, 0.12)
+	flame = roar(n, rng, lambda t: 0.62 * np.exp(-np.maximum(0, t - 0.04) / 0.18), 0.22) * dying(t, 0.045, 0.15)
+	body = np.sin(2 * np.pi * np.cumsum(70 + 75 * np.exp(-t / 0.05)) / R) * dying(t, 0.008, 0.07)
 	string = warm(pluck(f, n, rng, 0.45, 0.20) + 0.6 * pluck(f * 1.4983, n, rng, 0.4, 0.16), 1.5)
-	return mix(n, flint, at(flame, -5), (at(string, -8), 0.03), at(embers(n, rng, 60, 0.4, 0.15), -17))
+	return mix(n, at(flame, -6), at(body, -9), (at(string, -7), 0.012), at(low(embers(n, rng, 12, 0.4, 0.15), 1800), -31))
 
 
 def word_freeze(rng, v):
@@ -634,15 +635,16 @@ def word_push(rng, v):
 
 
 def word_pull(rng, v):
-	"""The same backwards: it grows and is caught."""
+	"""A rope drawn tight: gripped at once, a note that is pulled up to its pitch, and air
+	that rushes in. It used to grow for a quarter of a second first, and always felt late."""
 	n = secs(0.55)
 	t = clock(n)
 	f = hz(STEPS[v] - 12)
-	grow = np.where(t < 0.27, np.exp((t - 0.27) / 0.085), np.exp(-(t - 0.27) / 0.012)) * rise(t, 0.02)
-	voice = sum(a * np.sin(2 * np.pi * r * np.cumsum(f * 2 ** (0.10 * np.clip(1 - t / 0.27, 0, 1))) / R) for r, a in [(1, 1), (2, 0.6), (3, 0.35), (4, 0.18), (5, 0.1)])
-	draw = moving(rng.standard_normal(n), lambda t, f0: peak(f0, 1500 * 2 ** (-7 * np.minimum(t, 0.27)), 0.4)) * grow
-	catch = modes(f, lasting(WOOD, 0.07, 0.8), n, rng, 0.001, 0.003)
-	return mix(n, at(voice * grow, -9), at(draw, -11), (at(catch, -11), 0.265))
+	tight = f * 2 ** (-0.58 * np.exp(-t / 0.045))
+	voice = sum(a * np.sin(2 * np.pi * r * np.cumsum(tight) / R) * np.exp(-t * (r - 1) / 0.16) for r, a in [(1, 1), (2, 0.65), (3, 0.40), (4, 0.20), (5, 0.10)])
+	grip = mix(n, at(modes(f, lasting(WOOD, 0.05, 0.8), n, rng, 0.001, 0.0015), -6), at(snap(n, rng, 0.002, 300, 2400), -12))
+	draw = rush(n, rng, lambda t: 420 * 2 ** (2.0 * np.clip(t / 0.13, 0, 1)), lambda t: hump(t, 0.07, 0.07, 0.075), 0.45)
+	return mix(n, at(grip, -9), at(voice * dying(t, 0.012, 0.11), -8), at(draw, -9))
 
 
 def word_spin(rng, v):
@@ -830,7 +832,7 @@ def swallowed(rng, v):
 def ignite(rng, v):
 	n = secs(0.8)
 	t = clock(n)
-	return mix(n, at(roar(n, rng, lambda t: 0.2 + 0.7 * hump(t, 0.10, 0.10, 0.4), 0.5) * hump(t, 0.09, 0.09, 0.55), -5), at(embers(n, rng, 70, 0.6, 0.2), -15), at(boom(n, 110, 58, 0.03, 0.08), -11))
+	return mix(n, at(roar(n, rng, lambda t: 0.2 + 0.7 * hump(t, 0.10, 0.10, 0.4), 0.5) * hump(t, 0.09, 0.09, 0.55), -5), at(embers(n, rng, 30, 0.6, 0.2), -24), at(boom(n, 110, 58, 0.03, 0.08), -11))
 
 
 def quench(rng, v):
@@ -1179,7 +1181,7 @@ def around(d, rng, turns, depth, start=None):
 def bed_fire(rng, v):
 	n = secs(4.0)
 	x = roar(n, rng, lambda t: 0.42 + 0.12 * np.sin(2 * np.pi * t / 4.0 * 3), 0.4, True)
-	return at(x, -8) + at(embers(n, rng, 15, 4.0, 0, (450, 1900), True), -15)
+	return at(x, -8) + at(embers(n, rng, 4, 4.0, 0, (400, 1200), True), -29)
 
 
 def bed_ice(rng, v):

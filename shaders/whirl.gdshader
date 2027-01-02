@@ -3,7 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // A tornado: long ribbons that wind up a funnel, with air between them. Cut out, not
 // blended, so it gets ink outlines like everything else. UV: along (0 is the foot) and
 // across. UV2: which ribbon 0 to 1, and 1 for the narrow ones inside. INSTANCE_CUSTOM:
-// x spin, y how solid, z state, w seed.
+// x spin, y how solid (below 0 in the hands), z state, w seed.
 
 #include "toon_light.gdshaderinc"
 #include "magic.gdshaderinc"
@@ -18,7 +18,7 @@ varying float near;
 void vertex() {
 	float spin = INSTANCE_CUSTOM.x;
 	float way = spin < 0.0 ? -1.0 : 1.0;
-	solid = INSTANCE_CUSTOM.y;
+	solid = abs(INSTANCE_CUSTOM.y);
 	state = clamp(int(INSTANCE_CUSTOM.z + 0.5), 0, 7);
 	key = UV2.x * 23.0 + UV2.y * 7.0 + INSTANCE_CUSTOM.w;
 	up = UV.x;
@@ -36,7 +36,8 @@ void vertex() {
 	p.z += cos(t * 1.6 + up * 2.6) * lean;
 	VERTEX = p;
 	NORMAL = out_;
-	near = smoothstep(2.2, 6.0, distance((MODEL_MATRIX * vec4(p, 1.0)).xyz, CAMERA_POSITION_WORLD));
+	// One in the hall opens up when you are in it. One in your hands is small and may be close.
+	near = INSTANCE_CUSTOM.y < 0.0 ? 1.0 : smoothstep(2.2, 6.0, distance((MODEL_MATRIX * vec4(p, 1.0)).xyz, CAMERA_POSITION_WORLD));
 }
 
 void fragment() {

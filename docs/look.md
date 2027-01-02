@@ -58,3 +58,7 @@ The ink picture of a great hit shows for 1/30 s, in the colour of its magic, onl
 - The tornado fills the view for a moment when it starts at your hands. That is where the rules put it.
 - Steam and storm have had the least care.
 - The bright upright streak on the floor under a light is in `floor.gdshader` and is strong under a blast.
+
+## Hands
+
+`mage.gd` sets the whole basis of a glove every frame. Setting only `rotation` on something mirrored turns it back to front, which is how the left hand pointed at its own mage for weeks. Palms face each other round a spell (`PALMS_IN`), and down when the hands are empty. Effects of words start where the spell is seen (`hand_pos()` plus `_hands_in_view()`), not where the rules have it.

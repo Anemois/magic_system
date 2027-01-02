@@ -27,7 +27,9 @@ const CRACKLE_REACH := 4.5
 const THROW_REACH := 7.0
 const THROW_WASTE := 0.45                   # share of a loose piece that is lost on the way out
 const THROW_BEAT := 1.7                    # seconds between pieces, before the hurry of its Pull
-const FOLLOW_PACE := 9.0
+const FOLLOW_PACE := 12.6
+const FOLLOWS := 3.0                        # how closely it keeps to its place beside its mage
+const CARRIED := 9.0                        # and to its place round something that holds it
 const RING := 1.7                          # how far from you things circle
 const RING_HIGH := 2.05                    # above your eyes, so you can see past them
 const BENDS := 0.04                        # how much a pull slows time round it
@@ -280,12 +282,18 @@ static func on_line(from: Vector3, to: Vector3, p: Vector3) -> Vector3:
 static func follow(sim: SpellSim, b: SpellBody, dt: float) -> void:
 	if b.holder != null and (b.holder.dead or b.holder.opened):
 		b.holder = null                            # then its mage is the next one to draw it
+		b.held_at = Vector3.INF
 	var c := sim.casters[b.caster]
 	var middle := c.pos
 	var ring := RING
 	var high := RING_HIGH
+	var along := Vector3.ZERO
 	if b.holder != null:
 		middle = b.holder.pos
+		if b.held_at != Vector3.INF:               # a whirlwind takes along what it carries
+			b.pos += middle - b.held_at
+			along = (middle - b.held_at) / maxf(dt, 0.0001)
+		b.held_at = middle
 		ring = 1.0 if not b.holder.is_field() else b.holder.reach() + 0.45
 		high = 0.1 if not b.holder.is_field() else 1.2 - middle.y
 	var goal := Vector3.ZERO
@@ -306,8 +314,12 @@ static func follow(sim: SpellSim, b: SpellBody, dt: float) -> void:
 			b.facing = b.facing.lerp(c.aim, 1.0 - exp(-4.0 * dt)).normalized()
 	var there := in_hall(sim, goal)                 # with a wall beside you it goes over your head
 	var way := there + Vector3(0, 0.7 * there.distance_to(goal), 0) - b.pos
-	b.vel = way.limit_length(FOLLOW_PACE * minf(way.length() * 0.6 + 0.2, 1.4))
+	if b.holder != null:
+		b.vel = (way * CARRIED).limit_length(FOLLOW_PACE)
+	else:                                          # close by it keeps up, from far away it takes its time
+		b.vel = (way * FOLLOWS).limit_length(clampf(way.length(), 5.0, FOLLOW_PACE))
 	b.pos += way.limit_length(b.vel.length() * dt)
+	b.vel += along
 	b.pos.y = clampf(b.pos.y, 0.5, 6.0)
 	keep_clear(sim, b)
 

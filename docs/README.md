@@ -15,6 +15,7 @@ An agent only changes the files of its part. If it needs something from another 
 
 Newest first. This list decides when anything else is unclear.
 
+- 2027-01-02: There is not enough real discovery. Waves, tornadoes and the like still feel hard coded, and putting things inside things is only more of the same. To be talked about before anything is built. Kindle crackled too much, Pull felt off.
 - 2026-12-31: Constant fire and ice particles in the air are annoying and get in the way. Sparks come from the magic itself, and the magic itself looks legendary. Smoke must not hide the explosion. Sounds must stop with what makes them. Sound, effects and particles should feel legendary and godlike. No more data on the screen: what you need to know, such as where mana is, shows in the hall.
 - 2026-12-31: Spells feel world altering: sparks, lightning, ice. Dashing and one big beam must not win by themselves. Spirits can stay in a place or go away.
 - 2026-12-30: One counter only, the shield, and it takes skill. Holding right click draws an arrow, letting go keeps you walking.

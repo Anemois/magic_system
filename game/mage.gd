@@ -8,6 +8,9 @@ const COOL := Color(0.16, 0.13, 0.24)
 const WARM := Color(1.0, 0.62, 0.16)
 const DANGER := Color(1.0, 0.16, 0.08)
 const FROST := Color(0.35, 0.95, 1.0)
+const GLOVE := 1.15
+const PALMS_IN := 1.45                       # round a spell: palms to each other, thumbs up
+const PALMS_DOWN := 2.55                     # empty: backs of the hands up, thumbs inside
 const HAND_CENTER := Vector3(0.55, 1.25, -0.5)
 
 var heat := 0.0
@@ -64,7 +67,11 @@ func look_through(on: bool) -> void:
 
 func react(word: Words.Id) -> void:
 	match word:
-		Words.Id.GATHER, Words.Id.PULL:
+		Words.Id.PULL:                             # both hands drag it towards you
+			for i in 2:
+				_hands[i].vel += Vector3((1.0 if i == 0 else -1.0) * 2.4, 0.8, 7.0)
+			_lean.vel.x += 2.6
+		Words.Id.GATHER:
 			for i in 2:
 				_hands[i].vel += (HAND_CENTER - _hands[i].pos).normalized() * -5.0 + Vector3.UP * 1.2
 			_lean.vel.x += 1.2
@@ -79,8 +86,8 @@ func react(word: Words.Id) -> void:
 				_hands[i].vel += (HAND_CENTER - _hands[i].pos).normalized() * 7.5
 		Words.Id.PUSH:
 			for i in 2:
-				_hands[i].vel.z += 4.5
-			_lean.vel.x += 2.2
+				_hands[i].vel.z -= 6.0
+			_lean.vel.x -= 2.2
 		Words.Id.ROOT:
 			for i in 2:
 				_hands[i].vel.y -= 5.0
@@ -123,7 +130,9 @@ func _process(delta: float) -> void:
 		gloves[i].position = p + shiver
 		_turn[i] = lerpf(_turn[i], 0.0, 1.0 - exp(-9.0 * delta))
 		var side := -1.0 if i == 0 else 1.0
-		gloves[i].rotation = Vector3(clampf(0.35 + _hands[i].vel.z * 0.02, -0.2, 0.8), side * 0.45, side * (1.05 if holding else 0.35) + _turn[i])
+		# The whole basis, because setting only the rotation loses which hand is mirrored.
+		var roll := side * (PALMS_IN if holding else PALMS_DOWN) + _turn[i]
+		gloves[i].basis = Basis.from_euler(Vector3(clampf(0.30 + _hands[i].vel.z * 0.02, -0.2, 0.8), side * (0.30 if holding else 0.12), roll)) * Basis.from_scale(Vector3(side, 1.0, 1.0) * GLOVE)
 
 	var tip := _lean.follow(Vector3(walk.z * 0.075, 0.0, -walk.x * 0.075), delta)
 	var bounce := absf(sin(_step)) * minf(pace * 0.012, 0.06)
